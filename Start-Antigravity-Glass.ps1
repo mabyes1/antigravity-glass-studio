@@ -8,10 +8,11 @@ $themeDir = Join-Path $root 'theme'
 $runtimeDir = Join-Path $themeDir '.runtime'
 New-Item -ItemType Directory -Force $runtimeDir | Out-Null
 
-# Auto-build Windows 11 DWM native helpers on first run (uses built-in Windows csc.exe)
+# Auto-build Windows 11 DWM & silent launcher helpers on first run (uses built-in Windows csc.exe)
 $dllPath = Join-Path $themeDir 'ThemeWindow.dll'
 $watchExe = Join-Path $themeDir 'NativeBackdropWatch.exe'
-if (-not (Test-Path -LiteralPath $dllPath) -or -not (Test-Path -LiteralPath $watchExe)) {
+$launcherExe = Join-Path $themeDir 'GlassHostLauncher.exe'
+if (-not (Test-Path -LiteralPath $dllPath) -or -not (Test-Path -LiteralPath $watchExe) -or -not (Test-Path -LiteralPath $launcherExe)) {
   Write-Host "首次執行：正在編譯 Windows 11 原生 DWM 輔助模組..."
   & (Join-Path $root 'scripts\Build-NativeHelpers.ps1')
 }
@@ -44,9 +45,5 @@ if (-not $NoLaunchApp) {
   }
 }
 
-$env:ANTIGRAVITY_GLASS_CDP_PORT = "$Port"
-$hostScript = Join-Path $themeDir 'theme-host.mjs'
-$logOut = Join-Path $runtimeDir 'host-stdout.log'
-$logErr = Join-Path $runtimeDir 'host-stderr.log'
-Start-Process -FilePath 'node.exe' -ArgumentList "`"$hostScript`"" -WindowStyle Hidden -RedirectStandardOutput $logOut -RedirectStandardError $logErr
-Write-Host "Antigravity Glass 背景助手已啟動（單一實例保護）。紀錄位置：$runtimeDir"
+Start-Process -FilePath $launcherExe -ArgumentList "$Port" -WorkingDirectory $themeDir
+Write-Host "Antigravity Glass 背景助手已啟動（單一實例保護、無黑窗）。紀錄位置：$runtimeDir"

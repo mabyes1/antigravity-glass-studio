@@ -1,6 +1,7 @@
 theme/.runtime/
 theme/ThemeWindow.dll
 theme/NativeBackdropWatch.exe
+theme/GlassHostLauncher.exe
 node_modules/
 *.log
 *.tmp
