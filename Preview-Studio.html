@@ -24,7 +24,7 @@
   .msg h3 { margin: 0 0 6px; font-size: 15px; }
   .msg p { margin: 0 0 8px; font-size: 13.5px; }
   .msg p:last-child { margin-bottom: 0; }
-  .msg pre { margin: 8px 0 0; padding: 10px 12px; background: rgba(4,8,16,.48); font: 12px/1.55 ui-monospace, Consolas, monospace; overflow-x: auto; }
+  .msg pre { margin: 8px 0 0; padding: 10px 12px; background: var(--ag-soft, rgba(4,8,16,.48)); font: 12px/1.55 ui-monospace, Consolas, monospace; overflow-x: auto; }
   .demo-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
   .demo-actions button { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.18)); background: var(--ag-hover, rgba(255,255,255,.07)); color: inherit; cursor: pointer; font-size: 12px; }
   .demo-actions button:hover { background: var(--ag-selected, rgba(125,211,252,.2)); }
@@ -86,7 +86,9 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
   createZeroG,
   zeroGScenes,
   createAurora,
-  auroraScenes
+  auroraScenes,
+  createSakura,
+  sakuraScenes
 ) {
   window.__agGlassPanel?.dispose(false);
   window.__agUsageShortcuts?.dispose();
@@ -280,24 +282,34 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     auroraMotion: true,
     auroraOpacity: 92,
     rainDensity: 64,
+    sakuraScene: sakuraScenes[0]?.id || 'meguro-night',
+    sakuraMotion: true,
+    sakuraOpacity: 94,
+    sakuraPetals: 46,
+    sakuraWind: true,
     ...saved
   };
-  if (!['zerog', 'aurora', 'color', 'image', 'clear', 'original'].includes(prefs.mode)) prefs.mode = 'zerog';
+  if (!['zerog', 'aurora', 'sakura', 'color', 'image', 'clear', 'original'].includes(prefs.mode)) prefs.mode = 'zerog';
   if (!zeroGScenes.some(s => s.id === prefs.zeroGScene)) prefs.zeroGScene = zeroGScenes[0]?.id || 'obsidian-core';
   if (!auroraScenes.some(s => s.id === prefs.auroraScene)) prefs.auroraScene = auroraScenes[0]?.id || 'polar-cyan';
+  if (!sakuraScenes.some(s => s.id === prefs.sakuraScene)) prefs.sakuraScene = sakuraScenes[0]?.id || 'meguro-night';
   prefs.opacity = num(prefs.opacity, 55, 100, 86);
   prefs.backgroundOpacity = num(prefs.backgroundOpacity, 0, 100, 48);
   prefs.zeroGOpacity = num(prefs.zeroGOpacity, 0, 100, 92);
   prefs.auroraOpacity = num(prefs.auroraOpacity, 0, 100, 92);
+  prefs.sakuraOpacity = num(prefs.sakuraOpacity, 20, 100, 94);
   prefs.droneCount = Math.round(num(prefs.droneCount, 6, 36, 16));
   prefs.rainDensity = Math.round(num(prefs.rainDensity, 0, 120, 64));
+  prefs.sakuraPetals = Math.round(num(prefs.sakuraPetals, 12, 100, 46));
   prefs.imageShade = num(prefs.imageShade, 0, 65, 28);
   prefs.surfaceStrength = num(prefs.surfaceStrength, 0, 100, 46);
   prefs.keepForeground = prefs.keepForeground !== false;
   prefs.backgroundBlur = prefs.backgroundBlur === true;
   prefs.zeroGMotion = prefs.zeroGMotion !== false;
   prefs.auroraMotion = prefs.auroraMotion !== false;
+  prefs.sakuraMotion = prefs.sakuraMotion !== false;
   prefs.mouseGravity = prefs.mouseGravity !== false;
+  prefs.sakuraWind = prefs.sakuraWind !== false;
   prefs.colors = { ...defaultColors, ...saved?.colors };
   for (const k of Object.keys(defaultColors)) {
     if (!/^#[0-9a-f]{6}$/i.test(prefs.colors[k])) prefs.colors[k] = defaultColors[k];
@@ -322,6 +334,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
 
   const zeroG = createZeroG(background, zeroGScenes);
   const aurora = createAurora(background, auroraScenes);
+  const sakura = createSakura(background, sakuraScenes);
 
   // On-demand PBR asset streaming (CDP Blob URLs in Antigravity, or local relative paths in Preview-Studio.html)
   const assetURLs = new Map();
@@ -348,6 +361,17 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       if (s.backdropFile === file) {
         aurora.setBackdrop(url, s.id);
         const preview = shadow.querySelector(`#aurora-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
+        if (preview) {
+          preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
+          preview.style.backgroundSize = 'cover';
+          preview.style.backgroundPosition = 'center';
+        }
+      }
+    }
+    for (const s of sakuraScenes) {
+      if (s.file === file) {
+        sakura.setBackdrop(url, s.id);
+        const preview = shadow.querySelector(`#sakura-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
         if (preview) {
           preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
           preview.style.backgroundSize = 'cover';
@@ -395,6 +419,12 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       requestAsset(cur?.backdropFile);
       for (const s of auroraScenes) {
         if (s.backdropFile && s.backdropFile !== cur?.backdropFile) requestAsset(s.backdropFile);
+      }
+    } else if (prefs.mode === 'sakura') {
+      const cur = sakuraScenes.find(s => s.id === prefs.sakuraScene) || sakuraScenes[0];
+      requestAsset(cur?.file);
+      for (const s of sakuraScenes) {
+        if (s.file && s.file !== cur?.file) requestAsset(s.file);
       }
     }
   }
@@ -534,6 +564,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
         <div class="choices" role="group" aria-label="背景模式">
           <button class="choice" data-mode="zerog"><span class="swatch" id="swatch-zerog"></span>反重力</button>
           <button class="choice" data-mode="aurora"><span class="swatch" id="swatch-aurora"></span>極光雨</button>
+          <button class="choice" data-mode="sakura"><span class="swatch" id="swatch-sakura"></span>櫻花雨</button>
           <button class="choice" data-mode="color"><span class="swatch" id="swatch-color"></span>配色</button>
           <button class="choice" data-mode="image"><span class="swatch" id="swatch-image"></span>圖片</button>
           <button class="choice" data-mode="clear"><span class="swatch" id="swatch-clear"></span>清透</button>
@@ -592,6 +623,25 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
           <label style="margin-top:10px"><span>動態模擬（極光與滑落雨滴）</span><input id="aurora-motion" type="checkbox"></label>
           <label class="range-label" for="aurora-opacity">極光夜色濃度<output id="aurora-opacity-value"></output></label>
           <input id="aurora-opacity" type="range" min="20" max="100" step="1">
+        </div>
+
+        <div id="sakura-control" class="card-box" hidden>
+          <div class="section-heading"><strong>東京櫻花雨</strong><span>粉白櫻花海 · 燒 Token 下櫻吹雪</span></div>
+          <div id="sakura-gallery" class="scene-grid three-col"></div>
+          <p class="note" id="sakura-desc"></p>
+          <label class="range-label" for="sakura-petals">常駐飄落花瓣<output id="sakura-petals-value"></output></label>
+          <input id="sakura-petals" type="range" min="12" max="100" step="2">
+          <div class="section-heading"><strong>手動吹起櫻吹雪</strong><span>不消耗真實額度</span></div>
+          <div class="launch-grid">
+            <button class="launch-btn" data-sakura="neon"><span>🌸 Neon 櫻吹雪</span><span>42 瓣</span></button>
+            <button class="launch-btn" data-sakura="hydrogen"><span>☀️ 暖金落櫻</span><span>38 瓣</span></button>
+            <button class="launch-btn" data-sakura="flash"><span>❄️ 白雪櫻風</span><span>40 瓣</span></button>
+            <button class="launch-btn" data-sakura="wind"><span>🍃 東京春風</span><span>席捲</span></button>
+          </div>
+          <label style="margin-top:12px"><span>滑鼠微風（游標帶起花瓣旋轉）</span><input id="sakura-wind" type="checkbox"></label>
+          <label style="margin-top:8px"><span>動態模擬（3D 翻飛花瓣與櫻吹雪）</span><input id="sakura-motion" type="checkbox"></label>
+          <label class="range-label" for="sakura-opacity">櫻花樹海濃度<output id="sakura-opacity-value"></output></label>
+          <input id="sakura-opacity" type="range" min="20" max="100" step="1">
         </div>
 
         <div id="color-control" hidden>
@@ -664,7 +714,8 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     } else if (prefs.keepForeground && !compatibility) {
       const bgOp = prefs.mode === 'zerog' ? prefs.zeroGOpacity
         : prefs.mode === 'aurora' ? prefs.auroraOpacity
-          : prefs.backgroundOpacity;
+          : prefs.mode === 'sakura' ? prefs.sakuraOpacity
+            : prefs.backgroundOpacity;
       payload = { mode: 'background', opacity: bgOp, blur: prefs.backgroundBlur && (prefs.mode === 'clear' || bgOp < 95) };
     } else if (!prefs.keepForeground) {
       payload = { mode: 'set', opacity: prefs.opacity, blur: false };
@@ -686,6 +737,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       background.style.cssText = '';
       zeroG.setActive(false, false);
       aurora.setActive(false, false);
+      sakura.setActive(false, false);
       clearSurfaceTags();
       syncNative();
       renderUi();
@@ -701,9 +753,11 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       ? prefs.zeroGOpacity / 100
       : prefs.mode === 'aurora'
         ? prefs.auroraOpacity / 100
-        : prefs.mode === 'clear'
-          ? (compatibility ? 0.85 : prefs.backgroundOpacity / 100)
-          : (prefs.keepForeground && !compatibility ? prefs.backgroundOpacity / 100 : 1);
+        : prefs.mode === 'sakura'
+          ? prefs.sakuraOpacity / 100
+          : prefs.mode === 'clear'
+            ? (compatibility ? 0.85 : prefs.backgroundOpacity / 100)
+            : (prefs.keepForeground && !compatibility ? prefs.backgroundOpacity / 100 : 1);
 
     background.style.background = app.background;
     background.style.opacity = String(Math.max(0, Math.min(1, bgOpacity)));
@@ -716,6 +770,11 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     aurora.setScene(prefs.auroraScene);
     aurora.setRainDensity(prefs.rainDensity);
     aurora.setActive(prefs.mode === 'aurora', prefs.auroraMotion);
+
+    sakura.setScene(prefs.sakuraScene);
+    sakura.setPetalCount(prefs.sakuraPetals);
+    sakura.setMouseWind(prefs.sakuraWind);
+    sakura.setActive(prefs.mode === 'sakura', prefs.sakuraMotion);
 
     ensureModeAssets();
     scheduleSurfaceScan();
@@ -744,8 +803,9 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       btn.setAttribute('aria-pressed', String(btn.dataset.mode === prefs.mode));
     }
     const modeNames = {
-      zerog: '反重力星環 · 3D 失重晶核與光翼精靈',
-      aurora: '極光微雨觀測窗 · 磁暴光幕與滑落雨滴',
+      zerog: '反重力星環 · 3D PBR 艦隊與能量晶核',
+      aurora: '極光微雨觀測窗 · 絲滑極光與折射雨滴',
+      sakura: '東京櫻花雨 · 粉白櫻花海與 Token 櫻吹雪',
       color: '精選玻璃配色 · 自動明暗對比計算',
       image: imageName ? `自訂圖片 · ${imageName}` : '自訂本機背景圖片',
       clear: '純淨清透玻璃 · 原生桌面透視',
@@ -755,6 +815,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
 
     $('zerog-control').hidden = prefs.mode !== 'zerog';
     $('aurora-control').hidden = prefs.mode !== 'aurora';
+    $('sakura-control').hidden = prefs.mode !== 'sakura';
     $('color-control').hidden = prefs.mode !== 'color';
     $('image-control').hidden = prefs.mode !== 'image';
 
@@ -783,6 +844,18 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     $('aurora-motion').checked = prefs.auroraMotion;
     $('aurora-opacity').value = String(prefs.auroraOpacity);
     $('aurora-opacity-value').textContent = `${prefs.auroraOpacity}%`;
+
+    const curSK = sakuraScenes.find(s => s.id === prefs.sakuraScene) || sakuraScenes[0];
+    $('sakura-desc').textContent = curSK?.description || '';
+    for (const b of shadow.querySelectorAll('#sakura-gallery .scene-card')) {
+      b.setAttribute('aria-pressed', String(b.dataset.scene === prefs.sakuraScene));
+    }
+    $('sakura-petals').value = String(prefs.sakuraPetals);
+    $('sakura-petals-value').textContent = `${prefs.sakuraPetals} 瓣`;
+    $('sakura-wind').checked = prefs.sakuraWind;
+    $('sakura-motion').checked = prefs.sakuraMotion;
+    $('sakura-opacity').value = String(prefs.sakuraOpacity);
+    $('sakura-opacity-value').textContent = `${prefs.sakuraOpacity}%`;
 
     $('color-base').value = prefs.colors.base;
     $('color-left').value = prefs.colors.left;
@@ -845,6 +918,14 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     btn.onclick = () => { prefs.auroraScene = s.id; prefs.mode = 'aurora'; apply(); };
     $('aurora-gallery').append(btn);
   }
+  for (const s of sakuraScenes) {
+    const btn = document.createElement('button');
+    btn.className = 'scene-card';
+    btn.dataset.scene = s.id;
+    btn.innerHTML = `<span class="scene-preview" style="background:${s.preview}"></span><strong>${s.name}</strong>`;
+    btn.onclick = () => { prefs.sakuraScene = s.id; prefs.mode = 'sakura'; apply(); };
+    $('sakura-gallery').append(btn);
+  }
   for (const p of presets) {
     const app = appearanceFor({ mode: 'color', colors: p.colors, surfaceStrength: 50 });
     const btn = document.createElement('button');
@@ -864,6 +945,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       // Preload scene thumbnails when studio panel opens
       for (const s of zeroGScenes) requestAsset(s.file);
       for (const s of auroraScenes) requestAsset(s.backdropFile);
+      for (const s of sakuraScenes) requestAsset(s.file);
     }
   };
   $('toggle').onclick = () => setOpen($('panel').hidden);
@@ -885,6 +967,13 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
 
   for (const btn of shadow.querySelectorAll('.launch-btn')) {
     btn.onclick = () => {
+      if (btn.dataset.sakura) {
+        if (prefs.mode !== 'sakura') { prefs.mode = 'sakura'; apply(); }
+        if (!prefs.sakuraMotion) { setStatus('請先開啟「動態模擬」才能吹起櫻吹雪。'); return; }
+        sakura.triggerStorm(btn.dataset.sakura, 42);
+        setOpen(false);
+        return;
+      }
       if (prefs.mode !== 'zerog') { prefs.mode = 'zerog'; apply(); }
       if (!prefs.zeroGMotion) { setStatus('請先開啟「動態模擬」才能投射晶核。'); return; }
       if (btn.dataset.tier) {
@@ -907,6 +996,11 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
   $('aurora-motion').onchange = e => { prefs.auroraMotion = e.target.checked; apply(); };
   $('aurora-opacity').oninput = e => { prefs.auroraOpacity = Number(e.target.value); apply(); };
   $('aurora-pulse-btn').onclick = () => { aurora.pulseAurora(1.2); setOpen(false); };
+
+  $('sakura-petals').oninput = e => { prefs.sakuraPetals = Number(e.target.value); apply(); };
+  $('sakura-wind').onchange = e => { prefs.sakuraWind = e.target.checked; apply(); };
+  $('sakura-motion').onchange = e => { prefs.sakuraMotion = e.target.checked; apply(); };
+  $('sakura-opacity').oninput = e => { prefs.sakuraOpacity = Number(e.target.value); apply(); };
 
   for (const [id, key] of [['color-base', 'base'], ['color-left', 'left'], ['color-right', 'right']]) {
     $(id).oninput = e => { prefs.colors[key] = e.target.value; prefs.mode = 'color'; apply(); };
@@ -961,6 +1055,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       renderTelemetry();
       if (usage.events?.length) {
         zeroG.consumeTokenUsage(usage);
+        sakura.consumeTokenUsage(usage);
         if (prefs.mode === 'aurora') aurora.pulseAurora(Math.min(1.4, 0.5 + usage.events.length * 0.3));
       }
     },
@@ -968,6 +1063,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       mode: prefs.mode,
       zeroG: zeroG.getDiagnostics(),
       aurora: aurora.getDiagnostics(),
+      sakura: sakura.getDiagnostics(),
       taggedSurfaces: taggedNodes.size
     }),
     dispose(restore = false) {
@@ -979,6 +1075,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       window.removeEventListener('keydown', onKeyDown);
       zeroG.dispose();
       aurora.dispose();
+      sakura.dispose();
       clearSurfaceTags();
       if (imageURL) URL.revokeObjectURL(imageURL);
       host.remove();
@@ -1020,9 +1117,16 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     'solar-dusk':  { base: [26, 13, 22], left: [251, 191, 36],  right: [244, 114, 182], floatTint: [72, 36, 52],  floatLight: [253, 200, 124], link: '#fde68a' }
   };
 
+  const SAKURA_THEMES = {
+    'meguro-night':   { base: [26, 12, 24],  left: [255, 178, 214], right: [255, 224, 236], floatTint: [74, 34, 58],  floatLight: [255, 192, 222], link: '#fbcfe8', light: false },
+    'tokyo-twilight': { base: [22, 14, 34],  left: [249, 168, 212], right: [192, 154, 248], floatTint: [62, 38, 82],  floatLight: [249, 182, 222], link: '#f9a8d4', light: false },
+    'spring-tunnel':  { base: [249, 236, 242], left: [244, 166, 202], right: [255, 240, 246], floatTint: [246, 226, 235], floatLight: [220, 108, 158], link: '#a82664', light: true }
+  };
+
   const color = prefs.mode === 'color';
   const zerog = prefs.mode === 'zerog';
   const aurora = prefs.mode === 'aurora';
+  const sakura = prefs.mode === 'sakura';
   const image = prefs.mode === 'image';
   const clear = prefs.mode === 'clear';
 
@@ -1030,7 +1134,9 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     ? (ZEROG_THEMES[prefs.zeroGScene] || ZEROG_THEMES['obsidian-core'])
     : aurora
       ? (AURORA_THEMES[prefs.auroraScene] || AURORA_THEMES['polar-cyan'])
-      : null;
+      : sakura
+        ? (SAKURA_THEMES[prefs.sakuraScene] || SAKURA_THEMES['meguro-night'])
+        : null;
 
   const base = sceneTheme
     ? sceneTheme.base
@@ -1041,7 +1147,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
         : [0, 0, 0];
   const left = sceneTheme ? sceneTheme.left : color ? rgb(prefs.colors.left) : base;
   const right = sceneTheme ? sceneTheme.right : color ? rgb(prefs.colors.right) : base;
-  const light = color && luminance(base) > 0.28;
+  const light = sceneTheme?.light === true || (color && luminance(base) > 0.28);
 
   const tint = (color || sceneTheme) ? mix(base, mix(left, right, 0.5), sceneTheme ? 0.14 : 0.10) : base;
   let glass = light ? mix(tint, [255, 255, 255], 0.68) : mix(tint, [20, 24, 34], 0.30);
@@ -1072,7 +1178,9 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     ? `radial-gradient(ellipse at 52% 38%, ${alpha(left, 0.18)}, transparent 60%), radial-gradient(ellipse at 82% 76%, ${alpha(right, 0.16)}, transparent 58%), linear-gradient(168deg, ${solid(base)} 0%, #050712 100%)`
     : aurora
       ? `radial-gradient(ellipse at 32% 10%, ${alpha(left, 0.18)}, transparent 60%), radial-gradient(ellipse at 74% 28%, ${alpha(right, 0.16)}, transparent 56%), linear-gradient(176deg, ${solid(base)} 0%, #040812 100%)`
-      : color
+      : sakura
+        ? `radial-gradient(ellipse at 40% 18%, ${alpha(left, 0.22)}, transparent 62%), radial-gradient(ellipse at 80% 75%, ${alpha(right, 0.16)}, transparent 58%), ${solid(base)}`
+        : color
         ? `radial-gradient(ellipse at 6% 8%,${alpha(left, 0.46)},transparent 58%),radial-gradient(ellipse at 94% 92%,${alpha(right, 0.42)},transparent 60%),radial-gradient(ellipse at 58% -24%,${alpha(mix(left, right, 0.5), 0.18)},transparent 64%),${solid(base)}`
         : image && imageURL
           ? `linear-gradient(rgba(0,0,0,${prefs.imageShade / 100}),rgba(0,0,0,${prefs.imageShade / 100})),url(${JSON.stringify(imageURL)}) center/cover no-repeat`
@@ -1121,7 +1229,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
   };
 },
   [{"id":"antigravity","name":"反重力極光","family":"電青 × 星雲紫","colors":{"base":"#0c1322","left":"#26b6d4","right":"#8b5cf6"}},{"id":"obsidian","name":"深空黑曜","family":"靜謐星夜藍","colors":{"base":"#111622","left":"#4c6ef5","right":"#6c5ce7"}},{"id":"solar","name":"日冕晨曦","family":"暖金 × 珊瑚光","colors":{"base":"#1c1512","left":"#f59e0b","right":"#e85d75"}},{"id":"mist","name":"晨霧奶白","family":"淺杏 × 柔灰藍","colors":{"base":"#eef1f6","left":"#9cc7e8","right":"#c7b8ea"}},{"id":"jade","name":"翠玉抹茶","family":"青瓷 × 暖米白","colors":{"base":"#e5efe9","left":"#6ec4a7","right":"#c9d69c"}},{"id":"sakura","name":"夜櫻霓虹","family":"暮紫 × 櫻花粉","colors":{"base":"#1c1426","left":"#ec6ea8","right":"#7b68ee"}}],
-  ":host {\n  font: 13px/1.5 \"Segoe UI\", \"Microsoft JhengHei\", sans-serif;\n  color: var(--ag-primary, #f4f7fc);\n  color-scheme: var(--ag-scheme, dark);\n  text-shadow: none;\n  --glass-float: var(--ag-float, #121a2a);\n  --glass-card: var(--ag-float-card, rgba(255, 255, 255, 0.07));\n  --glass-shine: var(--ag-float-shine, rgba(130, 224, 255, 0.2));\n  --glass-accent: var(--ag-float-accent, #7dd3fc);\n  --panel-line: var(--ag-stroke, rgba(220, 238, 255, 0.16));\n  --panel-quiet: var(--ag-muted, #9fb0c8);\n}\n\n* { box-sizing: border-box; }\nbutton, input { font: inherit; }\nbutton { cursor: pointer; color: inherit; }\n[hidden] { display: none !important; }\nbutton:disabled { cursor: default; opacity: 0.45; }\n\n#ag-toolbar {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  -webkit-app-region: no-drag;\n}\n\n.pill-btn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 28px;\n  padding: 0 10px;\n  border-radius: 999px;\n  border: 1px solid var(--panel-line);\n  background: color-mix(in srgb, var(--glass-float) 84%, transparent);\n  backdrop-filter: blur(18px) saturate(135%);\n  box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255, 255, 255, 0.18)), 0 4px 14px rgba(0, 0, 0, 0.22);\n  font-size: 12px;\n  line-height: 1;\n  white-space: nowrap;\n  transition: background-color 140ms, border-color 140ms, transform 120ms;\n}\n\n.pill-btn:hover,\n.pill-btn[aria-expanded='true'] {\n  background: color-mix(in srgb, var(--glass-float) 70%, var(--glass-accent));\n  border-color: color-mix(in srgb, var(--glass-accent) 60%, transparent);\n}\n\n.pill-btn:active { transform: translateY(1px); }\n\n#telemetry-pill {\n  font-variant-numeric: tabular-nums;\n  padding: 0 11px;\n  gap: 7px;\n}\n\n#telemetry-pill .sep {\n  opacity: 0.35;\n}\n\n#telemetry-pill .cache-tag {\n  color: var(--glass-accent);\n  font-weight: 600;\n}\n\n#toggle-orb {\n  width: 11px;\n  height: 11px;\n  border-radius: 50%;\n  background: radial-gradient(circle at 32% 32%, #ffffffd8, var(--glass-accent) 55%, var(--ag-focus, #8b5cf6));\n  box-shadow: 0 0 8px var(--glass-shine);\n}\n\n#panel {\n  position: fixed;\n  right: 16px;\n  top: 44px;\n  width: 436px;\n  max-width: calc(100vw - 24px);\n  max-height: min(880px, calc(100dvh - 58px));\n  display: flex;\n  flex-direction: column;\n  border-radius: 20px;\n  background: linear-gradient(148deg, var(--glass-shine), transparent 52%), color-mix(in srgb, var(--glass-float) 86%, transparent);\n  backdrop-filter: blur(26px) saturate(140%);\n  -webkit-backdrop-filter: blur(26px) saturate(140%);\n  border: 1px solid var(--panel-line);\n  box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255, 255, 255, 0.2)), 0 24px 72px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.2);\n  overflow: hidden;\n  animation: ag-panel-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);\n}\n\n.panel-header {\n  padding: 18px 20px 14px;\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.eyebrow {\n  font-size: 10px;\n  letter-spacing: 2px;\n  font-weight: 700;\n  color: var(--glass-accent);\n  text-transform: uppercase;\n}\n\nh1 {\n  font-size: 19px;\n  line-height: 1.35;\n  margin: 4px 0 2px;\n  font-weight: 600;\n}\n\n.subtitle {\n  color: var(--panel-quiet);\n  font-size: 12px;\n  margin: 0;\n}\n\n#close {\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n}\n\n#close:hover {\n  background: var(--ag-hover, rgba(255, 255, 255, 0.1));\n  border-color: var(--panel-line);\n}\n\n.close-mark {\n  position: relative;\n  display: block;\n  width: 14px;\n  height: 14px;\n}\n\n.close-mark::before,\n.close-mark::after {\n  content: '';\n  position: absolute;\n  left: 50%;\n  top: 50%;\n  width: 12px;\n  height: 1.6px;\n  border-radius: 1px;\n  background: currentColor;\n  transform: translate(-50%, -50%) rotate(45deg);\n}\n\n.close-mark::after { transform: translate(-50%, -50%) rotate(-45deg); }\n\n.panel-body {\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  min-height: 0;\n  padding: 0 20px 22px;\n  scrollbar-width: thin;\n  scrollbar-color: var(--panel-line) transparent;\n}\n\n.choices,\n.segmented {\n  display: grid;\n  gap: 4px;\n  padding: 4px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  border: 1px solid var(--panel-line);\n  border-radius: 12px;\n}\n\n.choices { grid-template-columns: repeat(5, minmax(0, 1fr)); }\n.segmented { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n\n.choice,\n.segmented button {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  padding: 7px 4px;\n  background: transparent;\n  font-size: 11.5px;\n  white-space: nowrap;\n}\n\n.choice[aria-pressed='true'],\n.segmented button[aria-pressed='true'] {\n  background: var(--ag-selected, rgba(125, 211, 252, 0.18));\n  border-color: color-mix(in srgb, var(--glass-accent) 55%, transparent);\n  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);\n}\n\n.choice:hover,\n.segmented button:hover {\n  background: var(--ag-hover, rgba(255, 255, 255, 0.09));\n}\n\n.swatch {\n  width: 12px;\n  height: 12px;\n  border-radius: 4px;\n  flex: none;\n  border: 1px solid rgba(255, 255, 255, 0.35);\n}\n\n#swatch-zerog { background: radial-gradient(circle at 40% 40%, #38e1ff, #8b5cf6 58%, #070b1a); }\n#swatch-aurora { background: linear-gradient(140deg, #061426 12%, #20c997 50%, #6366f1 85%); }\n#swatch-color { background: linear-gradient(135deg, #26b6d4, #8b5cf6); }\n#swatch-image { background: linear-gradient(155deg, #9db4c4 44%, #4f7868 46%, #203238); }\n#swatch-clear { background: linear-gradient(135deg, #ffffff44, #ffffff08), repeating-conic-gradient(#555 0% 25%, #757575 0% 50%) 0 0/8px 8px; }\n\n.card-box {\n  margin-top: 14px;\n  padding: 14px;\n  border: 1px solid var(--panel-line);\n  border-radius: 14px;\n  background: linear-gradient(155deg, var(--ag-accent-wash, rgba(125, 211, 252, 0.08)), color-mix(in srgb, var(--glass-float) 38%, transparent));\n}\n\n.section-heading {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  margin: 14px 0 8px;\n  gap: 8px;\n}\n\n.section-heading:first-child { margin-top: 0; }\n.section-heading strong { font-size: 12px; font-weight: 600; }\n.section-heading span { font-size: 10.5px; color: var(--panel-quiet); }\n\n.scene-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.scene-card {\n  padding: 0;\n  overflow: hidden;\n  text-align: left;\n  border: 1px solid var(--panel-line);\n  border-radius: 10px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  transition: border-color 140ms, box-shadow 140ms;\n}\n\n.scene-card:hover,\n.scene-card[aria-pressed='true'] {\n  border-color: var(--ag-focus, #7dd3fc);\n}\n\n.scene-card[aria-pressed='true'] {\n  box-shadow: 0 0 0 1px var(--ag-focus, #7dd3fc);\n}\n\n.scene-preview {\n  display: block;\n  height: 52px;\n}\n\n.scene-card strong {\n  display: block;\n  padding: 6px 9px;\n  font-size: 11.5px;\n  font-weight: 600;\n}\n\n#gallery {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.preset {\n  position: relative;\n  min-width: 0;\n  padding: 0;\n  border: 1px solid var(--panel-line);\n  border-radius: 11px;\n  background: transparent;\n  overflow: hidden;\n  text-align: left;\n}\n\n.preset:hover,\n.preset[aria-pressed='true'] {\n  border-color: var(--ag-focus, #7dd3fc);\n  box-shadow: 0 0 0 1px var(--ag-focus, #7dd3fc);\n}\n\n.preset-preview {\n  position: relative;\n  display: block;\n  height: 56px;\n  padding: 9px 9px 0;\n  overflow: hidden;\n  border-bottom: 1px solid var(--panel-line);\n}\n\n.mini-app {\n  display: flex;\n  height: 58px;\n  border: 1px solid var(--preview-stroke);\n  border-radius: 6px;\n  overflow: hidden;\n  background: var(--preview-main);\n}\n\n.mini-sidebar {\n  width: 28%;\n  border-right: 1px solid var(--preview-stroke);\n  background: var(--preview-sidebar);\n  padding: 9px 4px;\n}\n\n.mini-sidebar::before,\n.mini-sidebar::after {\n  content: '';\n  display: block;\n  height: 3px;\n  border-radius: 3px;\n  background: var(--preview-text);\n  opacity: 0.32;\n  margin-bottom: 5px;\n}\n\n.mini-sidebar::after { width: 68%; opacity: 0.16; }\n\n.mini-content {\n  flex: 1;\n  position: relative;\n  padding: 9px 7px;\n}\n\n.mini-content::before {\n  content: '';\n  display: block;\n  width: 58%;\n  height: 3px;\n  border-radius: 3px;\n  background: var(--preview-text);\n  opacity: 0.45;\n  box-shadow: 0 7px 0 var(--preview-text);\n}\n\n.mini-content::after {\n  content: '';\n  position: absolute;\n  inset: 30px 7px 8px;\n  border: 1px solid var(--preview-stroke);\n  border-radius: 5px;\n  background: var(--preview-composer);\n}\n\n.preset-copy { display: block; padding: 7px 8px 8px; }\n.preset-copy strong { display: block; font-size: 11.5px; font-weight: 600; }\n.preset-copy small { display: block; color: var(--panel-quiet); font-size: 10px; margin-top: 1px; }\n\n.telemetry-box {\n  margin-top: 10px;\n  padding: 10px 12px;\n  border-radius: 10px;\n  border: 1px solid var(--panel-line);\n  background: rgba(6, 12, 26, 0.38);\n  font-variant-numeric: tabular-nums;\n}\n\n.telemetry-top {\n  display: flex;\n  justify-content: space-between;\n  align-items: baseline;\n  font-size: 12px;\n}\n\n.cache-bar {\n  height: 4px;\n  border-radius: 999px;\n  background: rgba(255, 255, 255, 0.12);\n  margin: 7px 0;\n  overflow: hidden;\n}\n\n.cache-bar i {\n  display: block;\n  height: 100%;\n  width: 0%;\n  background: linear-gradient(90deg, var(--glass-accent), var(--ag-focus, #34d399));\n  transition: width 260ms ease;\n}\n\n.model-chips {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 5px;\n  margin-top: 6px;\n  font-size: 10.5px;\n}\n\n.model-chips span {\n  padding: 4px 5px;\n  border-radius: 7px;\n  background: rgba(255, 255, 255, 0.05);\n  border: 1px solid var(--panel-line);\n  text-align: center;\n}\n\n.launch-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 7px;\n  margin-top: 8px;\n}\n\n.launch-btn {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  padding: 8px 10px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  font-size: 12px;\n}\n\n.launch-btn:hover { background: var(--ag-hover, rgba(255, 255, 255, 0.12)); }\n.launch-btn[data-tier='neon'] { border-color: rgba(56, 236, 255, 0.48); }\n.launch-btn[data-tier='hydrogen'] { border-color: rgba(255, 206, 86, 0.48); }\n.launch-btn[data-tier='flash'] { border-color: rgba(72, 245, 178, 0.48); }\n.launch-btn[data-toy='cache'] { border-color: rgba(130, 232, 255, 0.52); }\n\n.control {\n  margin-top: 14px;\n  padding-top: 14px;\n  border-top: 1px solid var(--panel-line);\n}\n\nlabel {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  font-size: 12px;\n}\n\n.range-label { margin-top: 11px; }\n\noutput {\n  font-variant-numeric: tabular-nums;\n  font-size: 11px;\n  border-radius: 6px;\n  padding: 1px 6px;\n  background: var(--ag-hover, rgba(255, 255, 255, 0.1));\n}\n\ninput[type='range'] {\n  display: block;\n  width: 100%;\n  height: 18px;\n  accent-color: var(--ag-focus, #7dd3fc);\n  margin: 7px 0 0;\n  cursor: pointer;\n}\n\ninput[type='checkbox'] {\n  accent-color: var(--ag-focus, #7dd3fc);\n  width: 15px;\n  height: 15px;\n  cursor: pointer;\n}\n\n.note {\n  font-size: 11px;\n  color: var(--panel-quiet);\n  margin: 7px 0 0;\n  line-height: 1.55;\n}\n\ndetails {\n  margin-top: 12px;\n  border: 1px solid var(--panel-line);\n  border-radius: 10px;\n  padding: 9px 11px;\n}\n\nsummary { cursor: pointer; font-size: 12px; }\ndetails[open] summary { margin-bottom: 10px; }\n\n.palette { display: flex; gap: 8px; }\n.palette label { display: block; flex: 1; font-size: 11px; color: var(--panel-quiet); }\n.palette input {\n  display: block;\n  width: 100%;\n  height: 30px;\n  border: 1px solid var(--panel-line);\n  border-radius: 7px;\n  padding: 2px;\n  margin-top: 4px;\n  background: transparent;\n  cursor: pointer;\n}\n\n.action {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  width: 100%;\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  padding: 8px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  font-size: 12px;\n}\n\n.action:hover { background: var(--ag-hover, rgba(255, 255, 255, 0.12)); }\n\n.panel-footer {\n  padding: 12px 20px 14px;\n  border-top: 1px solid var(--panel-line);\n  flex: none;\n}\n\n.footer-actions {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 10px;\n}\n\n#original {\n  border: 0;\n  padding: 6px 0;\n  background: transparent;\n  color: var(--panel-quiet);\n  font-size: 11.5px;\n}\n\n#original:hover { color: var(--ag-primary, #f4f7fc); }\n\n#done {\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  background: var(--ag-selected, rgba(125, 211, 252, 0.2));\n  padding: 6px 16px;\n  font-size: 12px;\n}\n\n#status {\n  font-size: 10.5px;\n  color: var(--panel-quiet);\n  min-height: 15px;\n  margin-top: 6px;\n}\n\n@keyframes ag-panel-in {\n  from { opacity: 0; transform: translateY(-5px) scale(0.99); }\n  to { opacity: 1; transform: translateY(0) scale(1); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #panel { animation: none; }\n}\n",
+  ":host {\n  font: 13px/1.5 \"Segoe UI\", \"Microsoft JhengHei\", sans-serif;\n  color: var(--ag-primary, #f4f7fc);\n  color-scheme: var(--ag-scheme, dark);\n  text-shadow: none;\n  --glass-float: var(--ag-float, #121a2a);\n  --glass-card: var(--ag-float-card, rgba(255, 255, 255, 0.07));\n  --glass-shine: var(--ag-float-shine, rgba(130, 224, 255, 0.2));\n  --glass-accent: var(--ag-float-accent, #7dd3fc);\n  --panel-line: var(--ag-stroke, rgba(220, 238, 255, 0.16));\n  --panel-quiet: var(--ag-muted, #9fb0c8);\n}\n\n* { box-sizing: border-box; }\nbutton, input { font: inherit; }\nbutton { cursor: pointer; color: inherit; }\n[hidden] { display: none !important; }\nbutton:disabled { cursor: default; opacity: 0.45; }\n\n#ag-toolbar {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  -webkit-app-region: no-drag;\n}\n\n.pill-btn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 28px;\n  padding: 0 10px;\n  border-radius: 999px;\n  border: 1px solid var(--panel-line);\n  background: color-mix(in srgb, var(--glass-float) 84%, transparent);\n  backdrop-filter: blur(18px) saturate(135%);\n  box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255, 255, 255, 0.18)), 0 4px 14px rgba(0, 0, 0, 0.22);\n  font-size: 12px;\n  line-height: 1;\n  white-space: nowrap;\n  transition: background-color 140ms, border-color 140ms, transform 120ms;\n}\n\n.pill-btn:hover,\n.pill-btn[aria-expanded='true'] {\n  background: color-mix(in srgb, var(--glass-float) 70%, var(--glass-accent));\n  border-color: color-mix(in srgb, var(--glass-accent) 60%, transparent);\n}\n\n.pill-btn:active { transform: translateY(1px); }\n\n#telemetry-pill {\n  font-variant-numeric: tabular-nums;\n  padding: 0 11px;\n  gap: 7px;\n}\n\n#telemetry-pill .sep {\n  opacity: 0.35;\n}\n\n#telemetry-pill .cache-tag {\n  color: var(--glass-accent);\n  font-weight: 600;\n}\n\n#toggle-orb {\n  width: 11px;\n  height: 11px;\n  border-radius: 50%;\n  background: radial-gradient(circle at 32% 32%, #ffffffd8, var(--glass-accent) 55%, var(--ag-focus, #8b5cf6));\n  box-shadow: 0 0 8px var(--glass-shine);\n}\n\n#panel {\n  position: fixed;\n  right: 16px;\n  top: 44px;\n  width: 436px;\n  max-width: calc(100vw - 24px);\n  max-height: min(880px, calc(100dvh - 58px));\n  display: flex;\n  flex-direction: column;\n  border-radius: 20px;\n  background: linear-gradient(148deg, var(--glass-shine), transparent 52%), color-mix(in srgb, var(--glass-float) 86%, transparent);\n  backdrop-filter: blur(26px) saturate(140%);\n  -webkit-backdrop-filter: blur(26px) saturate(140%);\n  border: 1px solid var(--panel-line);\n  box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255, 255, 255, 0.2)), 0 24px 72px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.2);\n  overflow: hidden;\n  animation: ag-panel-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);\n}\n\n.panel-header {\n  padding: 18px 20px 14px;\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.eyebrow {\n  font-size: 10px;\n  letter-spacing: 2px;\n  font-weight: 700;\n  color: var(--glass-accent);\n  text-transform: uppercase;\n}\n\nh1 {\n  font-size: 19px;\n  line-height: 1.35;\n  margin: 4px 0 2px;\n  font-weight: 600;\n}\n\n.subtitle {\n  color: var(--panel-quiet);\n  font-size: 12px;\n  margin: 0;\n}\n\n#close {\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n}\n\n#close:hover {\n  background: var(--ag-hover, rgba(255, 255, 255, 0.1));\n  border-color: var(--panel-line);\n}\n\n.close-mark {\n  position: relative;\n  display: block;\n  width: 14px;\n  height: 14px;\n}\n\n.close-mark::before,\n.close-mark::after {\n  content: '';\n  position: absolute;\n  left: 50%;\n  top: 50%;\n  width: 12px;\n  height: 1.6px;\n  border-radius: 1px;\n  background: currentColor;\n  transform: translate(-50%, -50%) rotate(45deg);\n}\n\n.close-mark::after { transform: translate(-50%, -50%) rotate(-45deg); }\n\n.panel-body {\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  min-height: 0;\n  padding: 0 20px 22px;\n  scrollbar-width: thin;\n  scrollbar-color: var(--panel-line) transparent;\n}\n\n.choices,\n.segmented {\n  display: grid;\n  gap: 4px;\n  padding: 4px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  border: 1px solid var(--panel-line);\n  border-radius: 12px;\n}\n\n.choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n.segmented { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n\n.choice,\n.segmented button {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  padding: 7px 4px;\n  background: transparent;\n  font-size: 11.5px;\n  white-space: nowrap;\n}\n\n.choice[aria-pressed='true'],\n.segmented button[aria-pressed='true'] {\n  background: var(--ag-selected, rgba(125, 211, 252, 0.18));\n  border-color: color-mix(in srgb, var(--glass-accent) 55%, transparent);\n  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);\n}\n\n.choice:hover,\n.segmented button:hover {\n  background: var(--ag-hover, rgba(255, 255, 255, 0.09));\n}\n\n.swatch {\n  width: 12px;\n  height: 12px;\n  border-radius: 4px;\n  flex: none;\n  border: 1px solid rgba(255, 255, 255, 0.35);\n}\n\n#swatch-zerog { background: radial-gradient(circle at 40% 40%, #38e1ff, #8b5cf6 58%, #070b1a); }\n#swatch-aurora { background: linear-gradient(140deg, #061426 12%, #20c997 50%, #6366f1 85%); }\n#swatch-sakura { background: radial-gradient(circle at 35% 30%, #fff5f9, #f9a8d4 52%, #521b38); }\n#swatch-color { background: linear-gradient(135deg, #26b6d4, #8b5cf6); }\n#swatch-image { background: linear-gradient(155deg, #9db4c4 44%, #4f7868 46%, #203238); }\n#swatch-clear { background: linear-gradient(135deg, #ffffff44, #ffffff08), repeating-conic-gradient(#555 0% 25%, #757575 0% 50%) 0 0/8px 8px; }\n\n.card-box {\n  margin-top: 14px;\n  padding: 14px;\n  border: 1px solid var(--panel-line);\n  border-radius: 14px;\n  background: linear-gradient(155deg, var(--ag-accent-wash, rgba(125, 211, 252, 0.08)), color-mix(in srgb, var(--glass-float) 38%, transparent));\n}\n\n.section-heading {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  margin: 14px 0 8px;\n  gap: 8px;\n}\n\n.section-heading:first-child { margin-top: 0; }\n.section-heading strong { font-size: 12px; font-weight: 600; }\n.section-heading span { font-size: 10.5px; color: var(--panel-quiet); }\n\n.scene-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.scene-grid.three-col {\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n}\n\n.scene-card {\n  padding: 0;\n  overflow: hidden;\n  text-align: left;\n  border: 1px solid var(--panel-line);\n  border-radius: 10px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  transition: border-color 140ms, box-shadow 140ms;\n}\n\n.scene-card:hover,\n.scene-card[aria-pressed='true'] {\n  border-color: var(--ag-focus, #7dd3fc);\n}\n\n.scene-card[aria-pressed='true'] {\n  box-shadow: 0 0 0 1px var(--ag-focus, #7dd3fc);\n}\n\n.scene-preview {\n  display: block;\n  height: 52px;\n}\n\n.scene-card strong {\n  display: block;\n  padding: 6px 9px;\n  font-size: 11.5px;\n  font-weight: 600;\n}\n\n#gallery {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.preset {\n  position: relative;\n  min-width: 0;\n  padding: 0;\n  border: 1px solid var(--panel-line);\n  border-radius: 11px;\n  background: transparent;\n  overflow: hidden;\n  text-align: left;\n}\n\n.preset:hover,\n.preset[aria-pressed='true'] {\n  border-color: var(--ag-focus, #7dd3fc);\n  box-shadow: 0 0 0 1px var(--ag-focus, #7dd3fc);\n}\n\n.preset-preview {\n  position: relative;\n  display: block;\n  height: 56px;\n  padding: 9px 9px 0;\n  overflow: hidden;\n  border-bottom: 1px solid var(--panel-line);\n}\n\n.mini-app {\n  display: flex;\n  height: 58px;\n  border: 1px solid var(--preview-stroke);\n  border-radius: 6px;\n  overflow: hidden;\n  background: var(--preview-main);\n}\n\n.mini-sidebar {\n  width: 28%;\n  border-right: 1px solid var(--preview-stroke);\n  background: var(--preview-sidebar);\n  padding: 9px 4px;\n}\n\n.mini-sidebar::before,\n.mini-sidebar::after {\n  content: '';\n  display: block;\n  height: 3px;\n  border-radius: 3px;\n  background: var(--preview-text);\n  opacity: 0.32;\n  margin-bottom: 5px;\n}\n\n.mini-sidebar::after { width: 68%; opacity: 0.16; }\n\n.mini-content {\n  flex: 1;\n  position: relative;\n  padding: 9px 7px;\n}\n\n.mini-content::before {\n  content: '';\n  display: block;\n  width: 58%;\n  height: 3px;\n  border-radius: 3px;\n  background: var(--preview-text);\n  opacity: 0.45;\n  box-shadow: 0 7px 0 var(--preview-text);\n}\n\n.mini-content::after {\n  content: '';\n  position: absolute;\n  inset: 30px 7px 8px;\n  border: 1px solid var(--preview-stroke);\n  border-radius: 5px;\n  background: var(--preview-composer);\n}\n\n.preset-copy { display: block; padding: 7px 8px 8px; }\n.preset-copy strong { display: block; font-size: 11.5px; font-weight: 600; }\n.preset-copy small { display: block; color: var(--panel-quiet); font-size: 10px; margin-top: 1px; }\n\n.telemetry-box {\n  margin-top: 10px;\n  padding: 10px 12px;\n  border-radius: 10px;\n  border: 1px solid var(--panel-line);\n  background: rgba(6, 12, 26, 0.38);\n  font-variant-numeric: tabular-nums;\n}\n\n.telemetry-top {\n  display: flex;\n  justify-content: space-between;\n  align-items: baseline;\n  font-size: 12px;\n}\n\n.cache-bar {\n  height: 4px;\n  border-radius: 999px;\n  background: rgba(255, 255, 255, 0.12);\n  margin: 7px 0;\n  overflow: hidden;\n}\n\n.cache-bar i {\n  display: block;\n  height: 100%;\n  width: 0%;\n  background: linear-gradient(90deg, var(--glass-accent), var(--ag-focus, #34d399));\n  transition: width 260ms ease;\n}\n\n.model-chips {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 5px;\n  margin-top: 6px;\n  font-size: 10.5px;\n}\n\n.model-chips span {\n  padding: 4px 5px;\n  border-radius: 7px;\n  background: rgba(255, 255, 255, 0.05);\n  border: 1px solid var(--panel-line);\n  text-align: center;\n}\n\n.launch-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 7px;\n  margin-top: 8px;\n}\n\n.launch-btn {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  padding: 8px 10px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  font-size: 12px;\n}\n\n.launch-btn:hover { background: var(--ag-hover, rgba(255, 255, 255, 0.12)); }\n.launch-btn[data-tier='neon'] { border-color: rgba(56, 236, 255, 0.48); }\n.launch-btn[data-tier='hydrogen'] { border-color: rgba(255, 206, 86, 0.48); }\n.launch-btn[data-tier='flash'] { border-color: rgba(72, 245, 178, 0.48); }\n.launch-btn[data-toy='cache'] { border-color: rgba(130, 232, 255, 0.52); }\n\n.control {\n  margin-top: 14px;\n  padding-top: 14px;\n  border-top: 1px solid var(--panel-line);\n}\n\nlabel {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  font-size: 12px;\n}\n\n.range-label { margin-top: 11px; }\n\noutput {\n  font-variant-numeric: tabular-nums;\n  font-size: 11px;\n  border-radius: 6px;\n  padding: 1px 6px;\n  background: var(--ag-hover, rgba(255, 255, 255, 0.1));\n}\n\ninput[type='range'] {\n  display: block;\n  width: 100%;\n  height: 18px;\n  accent-color: var(--ag-focus, #7dd3fc);\n  margin: 7px 0 0;\n  cursor: pointer;\n}\n\ninput[type='checkbox'] {\n  accent-color: var(--ag-focus, #7dd3fc);\n  width: 15px;\n  height: 15px;\n  cursor: pointer;\n}\n\n.note {\n  font-size: 11px;\n  color: var(--panel-quiet);\n  margin: 7px 0 0;\n  line-height: 1.55;\n}\n\ndetails {\n  margin-top: 12px;\n  border: 1px solid var(--panel-line);\n  border-radius: 10px;\n  padding: 9px 11px;\n}\n\nsummary { cursor: pointer; font-size: 12px; }\ndetails[open] summary { margin-bottom: 10px; }\n\n.palette { display: flex; gap: 8px; }\n.palette label { display: block; flex: 1; font-size: 11px; color: var(--panel-quiet); }\n.palette input {\n  display: block;\n  width: 100%;\n  height: 30px;\n  border: 1px solid var(--panel-line);\n  border-radius: 7px;\n  padding: 2px;\n  margin-top: 4px;\n  background: transparent;\n  cursor: pointer;\n}\n\n.action {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  width: 100%;\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  padding: 8px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  font-size: 12px;\n}\n\n.action:hover { background: var(--ag-hover, rgba(255, 255, 255, 0.12)); }\n\n.panel-footer {\n  padding: 12px 20px 14px;\n  border-top: 1px solid var(--panel-line);\n  flex: none;\n}\n\n.footer-actions {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 10px;\n}\n\n#original {\n  border: 0;\n  padding: 6px 0;\n  background: transparent;\n  color: var(--panel-quiet);\n  font-size: 11.5px;\n}\n\n#original:hover { color: var(--ag-primary, #f4f7fc); }\n\n#done {\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  background: var(--ag-selected, rgba(125, 211, 252, 0.2));\n  padding: 6px 16px;\n  font-size: 12px;\n}\n\n#status {\n  font-size: 10.5px;\n  color: var(--panel-quiet);\n  min-height: 15px;\n  margin-top: 6px;\n}\n\n@keyframes ag-panel-in {\n  from { opacity: 0; transform: translateY(-5px) scale(0.99); }\n  to { opacity: 1; transform: translateY(0) scale(1); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #panel { animation: none; }\n}\n",
   function createZeroGLayer(container, scenes = []) {
   const fps = 24;
   const maxWidth = 1920;
@@ -2493,7 +2601,529 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
     }
   };
 },
-  [{"id":"polar-cyan","name":"極地青光","backdropFile":"aurora-polar.png","description":"北歐極夜峽灣與流動極光幕，配細密玻璃微雨。","preview":"linear-gradient(155deg,#04111d 10%,#20c997 48%,#4c6ef5 75%,#050914)","palette":{"skyTop":"#030916","skyBot":"#071426","ribbons":["34,230,192","56,189,248","139,92,246"],"bokeh":["120,240,220","130,190,255","196,160,255"]}},{"id":"cyber-rose","name":"東京賽博","backdropFile":"aurora-cyber.png","description":"雨夜東京高樓散景與霓虹極光，像高空觀景落地窗。","preview":"linear-gradient(155deg,#12071b 10%,#f06595 48%,#38bdf8 78%,#070914)","palette":{"skyTop":"#0d0618","skyBot":"#150d26","ribbons":["244,114,182","168,85,247","56,189,248"],"bokeh":["255,154,205","125,211,252","216,180,254"]}},{"id":"kyoto-jade","name":"京都翠雨","backdropFile":"aurora-kyoto.png","description":"深夜竹林水庭與微亮石燈籠，安靜沉穩最耐看。","preview":"linear-gradient(155deg,#061312 10%,#40c9a2 48%,#2b8a9c 78%,#040c0f)","palette":{"skyTop":"#040e10","skyBot":"#081c1d","ribbons":["72,218,176","54,182,196","164,230,192"],"bokeh":["134,239,198","118,214,226","214,245,220"]}},{"id":"solar-dusk","name":"日落星嵐","backdropFile":"aurora-solar.png","description":"冰島黑沙灘海蝕柱與磁暴黃昏，溫潤琥珀紫光。","preview":"linear-gradient(155deg,#180b12 10%,#f59e0b 45%,#a855f7 78%,#090612)","palette":{"skyTop":"#130812","skyBot":"#1c1022","ribbons":["251,191,36","244,114,182","147,102,255"],"bokeh":["253,210,118","249,154,196","186,158,255"]}}]
+  [{"id":"polar-cyan","name":"極地青光","backdropFile":"aurora-polar.png","description":"北歐極夜峽灣與流動極光幕，配細密玻璃微雨。","preview":"linear-gradient(155deg,#04111d 10%,#20c997 48%,#4c6ef5 75%,#050914)","palette":{"skyTop":"#030916","skyBot":"#071426","ribbons":["34,230,192","56,189,248","139,92,246"],"bokeh":["120,240,220","130,190,255","196,160,255"]}},{"id":"cyber-rose","name":"東京賽博","backdropFile":"aurora-cyber.png","description":"雨夜東京高樓散景與霓虹極光，像高空觀景落地窗。","preview":"linear-gradient(155deg,#12071b 10%,#f06595 48%,#38bdf8 78%,#070914)","palette":{"skyTop":"#0d0618","skyBot":"#150d26","ribbons":["244,114,182","168,85,247","56,189,248"],"bokeh":["255,154,205","125,211,252","216,180,254"]}},{"id":"kyoto-jade","name":"京都翠雨","backdropFile":"aurora-kyoto.png","description":"深夜竹林水庭與微亮石燈籠，安靜沉穩最耐看。","preview":"linear-gradient(155deg,#061312 10%,#40c9a2 48%,#2b8a9c 78%,#040c0f)","palette":{"skyTop":"#040e10","skyBot":"#081c1d","ribbons":["72,218,176","54,182,196","164,230,192"],"bokeh":["134,239,198","118,214,226","214,245,220"]}},{"id":"solar-dusk","name":"日落星嵐","backdropFile":"aurora-solar.png","description":"冰島黑沙灘海蝕柱與磁暴黃昏，溫潤琥珀紫光。","preview":"linear-gradient(155deg,#180b12 10%,#f59e0b 45%,#a855f7 78%,#090612)","palette":{"skyTop":"#130812","skyBot":"#1c1022","ribbons":["251,191,36","244,114,182","147,102,255"],"bokeh":["253,210,118","249,154,196","186,158,255"]}}],
+  function createSakuraLayer(container, scenes = []) {
+  const fps = 24;
+  const maxWidth = 1920;
+  const maxHeight = 1200;
+  const tau = Math.PI * 2;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const fallbackScenes = [{
+    id: 'meguro-night',
+    light: false,
+    palette: { bgTop: '#160b18', bgBot: '#09060e', wind: [255, 198, 224] }
+  }];
+  const sceneList = Array.isArray(scenes) && scenes.length ? scenes : fallbackScenes;
+
+  // Color variants for notched sakura petals (pink, blush, snow-white, plus token-boosted tints)
+  const PETAL_PALETTES = {
+    pink:     ['#ffbfd9', '#f78cb8', '#ffe4f0'],
+    blush:    ['#ffd7e8', '#f9a8cb', '#fff1f7'],
+    white:    ['#fff9fc', '#f2dce8', '#ffffff'],
+    neon:     ['#ff9cd4', '#e879f9', '#fff0fa'],
+    hydrogen: ['#ffe0a8', '#ffb380', '#fff7e6'],
+    flash:    ['#ffffff', '#d8f8ee', '#ffffff']
+  };
+
+  let active = false;
+  let motion = true;
+  let disposed = false;
+  let mouseWind = true;
+  let sceneId = sceneList[0].id;
+  let ambientCount = 46;
+  let canvas = null;
+  let plate = null;
+  let ctx = null;
+  let observer = null;
+  let timer = null;
+  let lastTick = 0;
+  let time = 0;
+  let frames = 0;
+  let drawTime = 0;
+  let gustStrength = 0;
+  let pointer = { x: 0.5, y: 0.5, vx: 0, vy: 0, active: false };
+  let seed = 55109;
+  const backdropCache = new Map();
+  const petalSprites = new Map(); // key -> offscreen shaded notched sakura petal canvas
+  const tokenRemainder = { neon: 0, hydrogen: 0, flash: 0, other: 0 };
+
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const currentScene = () => sceneList.find(s => s.id === sceneId) || sceneList[0];
+
+  // Pre-render crisp, organically shaded notched cherry blossom petals once
+  function getPetalSprite(variant) {
+    if (petalSprites.has(variant)) return petalSprites.get(variant);
+    const baseKey = variant.replace(/-light$/, '');
+    const cols = PETAL_PALETTES[baseKey] || PETAL_PALETTES.pink;
+    const c = document.createElement('canvas');
+    c.width = 44;
+    c.height = 52;
+    const g = c.getContext('2d');
+    g.translate(22, 26);
+
+    // Classic notched Japanese cherry blossom petal curve (base at bottom, delicate V-notch at tip)
+    g.beginPath();
+    g.moveTo(0, 19);
+    g.bezierCurveTo(-15, 11, -18, -6, -9, -18);
+    g.quadraticCurveTo(-4, -22, 0, -14); // authentic sakura V-notch!
+    g.quadraticCurveTo(4, -22, 9, -18);
+    g.bezierCurveTo(18, -6, 15, 11, 0, 19);
+    g.closePath();
+
+    const grad = g.createLinearGradient(-10, -18, 8, 19);
+    grad.addColorStop(0, cols[2]);
+    grad.addColorStop(0.55, cols[0]);
+    grad.addColorStop(1, cols[1]);
+    g.fillStyle = grad;
+    g.fill();
+
+    // Delicate inner petal vein highlight
+    g.strokeStyle = 'rgba(255,255,255,0.45)';
+    g.lineWidth = 0.9;
+    g.beginPath();
+    g.moveTo(0, 16);
+    g.quadraticCurveTo(-2, 0, -3, -11);
+    g.moveTo(0, 16);
+    g.quadraticCurveTo(2, 0, 3, -11);
+    g.stroke();
+
+    // Soft translucent rim (warm rose edge in light mode so petals pop against bright daytime blossoms)
+    g.strokeStyle = variant.endsWith('-light') ? 'rgba(176,66,112,0.42)' : 'rgba(255,255,255,0.38)';
+    g.lineWidth = variant.endsWith('-light') ? 1.15 : 0.8;
+    g.stroke();
+
+    petalSprites.set(variant, c);
+    return c;
+  }
+
+  let ambientPetals = [];
+  const tokenPetals = [];
+  const windRibbons = [];
+
+  function pickAmbientVariant() {
+    const r = rand();
+    return r < 0.42 ? 'pink' : r < 0.74 ? 'blush' : 'white';
+  }
+
+  function makePetal(randomPos = true, opts = {}) {
+    const depth = opts.depth ?? rand(); // 0 = far tiny, 1 = close foreground
+    const isClose = depth > 0.88;
+    const size = isClose ? (18 + rand() * 14) : (6.5 + depth * 10.5);
+    const variant = opts.variant || pickAmbientVariant();
+    return {
+      x: opts.x ?? (randomPos ? rand() : (rand() < 0.65 ? rand() * 1.15 : 1.02 + rand() * 0.14)),
+      y: opts.y ?? (randomPos ? rand() : (-0.06 - rand() * 0.16)),
+      depth,
+      size,
+      variant,
+      glow: Boolean(opts.glow),
+      vx: opts.vx ?? (-(0.022 + depth * 0.048) - rand() * 0.025),
+      vy: opts.vy ?? (0.042 + depth * 0.065 + rand() * 0.028),
+      rot: rand() * tau,
+      vrot: (rand() - 0.5) * 2.4,
+      flip: rand() * tau,
+      vflip: 1.8 + rand() * 2.8,
+      swayPhase: rand() * tau,
+      swayFreq: 1.2 + rand() * 1.6,
+      swayAmp: 0.018 + rand() * 0.026,
+      alpha: isClose ? (0.48 + rand() * 0.22) : (0.58 + depth * 0.36),
+      life: opts.life ?? Infinity,
+      age: 0
+    };
+  }
+
+  function syncAmbient() {
+    while (ambientPetals.length < ambientCount) ambientPetals.push(makePetal(true));
+    if (ambientPetals.length > ambientCount) ambientPetals.length = ambientCount;
+  }
+  syncAmbient();
+
+  function addWindRibbon(label = '', rgb = null) {
+    const pal = currentScene().palette;
+    windRibbons.push({
+      progress: 0,
+      yBase: 0.28 + rand() * 0.34,
+      amp: 0.06 + rand() * 0.05,
+      phase: rand() * tau,
+      rgb: rgb || pal.wind || [255, 206, 230],
+      label
+    });
+    if (windRibbons.length > 8) windRibbons.shift();
+  }
+
+  // Trigger a lush Token-driven Sakura Blizzard (櫻吹雪)!
+  function spawnSakuraStorm(tier = 'neon', count = 34, label = '') {
+    const variantPool = tier === 'neon'
+      ? ['neon', 'pink', 'blush', 'white']
+      : tier === 'hydrogen'
+        ? ['hydrogen', 'blush', 'white', 'pink']
+        : tier === 'flash'
+          ? ['flash', 'white', 'blush']
+          : ['pink', 'blush', 'white'];
+    const cap = Math.max(0, 220 - tokenPetals.length);
+    const toSpawn = Math.min(count, cap);
+    gustStrength = Math.min(2.2, gustStrength + 1.15);
+
+    for (let i = 0; i < toSpawn; i++) {
+      const fromRight = rand() < 0.58;
+      const depth = 0.25 + rand() * 0.75;
+      const variant = variantPool[i % variantPool.length];
+      tokenPetals.push(makePetal(false, {
+        x: fromRight ? (1.02 + rand() * 0.24) : (0.12 + rand() * 0.95),
+        y: fromRight ? (rand() * 0.75) : (-0.04 - rand() * 0.22),
+        depth,
+        variant,
+        glow: i % 3 === 0,
+        vx: -(0.12 + rand() * 0.16) * (0.65 + depth * 0.55),
+        vy: (0.06 + rand() * 0.10) * (0.65 + depth * 0.55),
+        life: 8.5 + rand() * 4.5
+      }));
+    }
+    if (label) {
+      const rgb = tier === 'hydrogen' ? [255, 214, 148] : tier === 'flash' ? [220, 255, 242] : [255, 194, 226];
+      addWindRibbon(label, rgb);
+    }
+    if (active && !timer && shouldRun()) sync();
+  }
+
+  function bake() {
+    if (!plate) return;
+    const c = plate.getContext('2d');
+    const w = plate.width;
+    const h = plate.height;
+    const sc = currentScene();
+    const pal = sc.palette;
+
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, pal.bgTop);
+    sky.addColorStop(1, pal.bgBot);
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+
+    const img = backdropCache.get(sceneId);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const iw = img.naturalWidth * scale;
+      const ih = img.naturalHeight * scale;
+      c.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+      c.fillStyle = sc.light ? 'rgba(255,244,248,0.12)' : 'rgba(10,5,14,0.18)';
+      c.fillRect(0, 0, w, h);
+    }
+
+    const vig = c.createRadialGradient(w * 0.5, h * 0.45, h * 0.24, w * 0.5, h * 0.45, w * 0.88);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, sc.light ? 'rgba(62,24,42,0.14)' : 'rgba(8,3,12,0.44)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, w, h);
+  }
+
+  function stepAndPaintPetal(p, w, h, unit, dt, windX, windY, isToken) {
+    p.age += dt;
+    const flutter = Math.sin(time * p.swayFreq + p.swayPhase);
+    const gustFactor = 0.65 + p.depth * 0.7;
+
+    // Mouse breeze gently swirls petals near cursor
+    if (mouseWind && pointer.active) {
+      const dx = p.x - pointer.x;
+      const dy = p.y - pointer.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 0.0002 && d2 < 0.025) {
+        const force = (0.025 - d2) * 18 * dt;
+        p.x += (pointer.vx * 0.4 + dx * 2.2) * force;
+        p.y += (pointer.vy * 0.4 + dy * 1.8) * force;
+        p.vrot += (pointer.vx > 0 ? 1 : -1) * 0.15;
+      }
+    }
+
+    p.x += (p.vx + windX * gustFactor + flutter * p.swayAmp) * dt;
+    p.y += (p.vy + windY * gustFactor + Math.cos(time * p.swayFreq * 0.7 + p.swayPhase) * 0.012) * dt;
+    p.rot += (p.vrot + gustStrength * 1.2) * dt;
+    p.flip += p.vflip * dt;
+
+    if (!isToken) {
+      if (p.y > 1.07 || p.x < -0.14) {
+        Object.assign(p, makePetal(false, { depth: p.depth }));
+      }
+      if (p.x > 1.2) p.x = -0.05;
+    } else if (p.age > p.life || p.y > 1.12 || p.x < -0.18) {
+      return false;
+    }
+
+    const isLight = currentScene().light === true;
+    const sprite = getPetalSprite(isLight ? `${p.variant}-light` : p.variant);
+    const px = p.x * w;
+    const py = p.y * h;
+    const sz = p.size * unit;
+    const scaleX = 0.24 + 0.76 * Math.abs(Math.cos(p.flip));
+    const scaleY = 0.55 + 0.45 * Math.abs(Math.sin(p.flip * 0.7 + p.swayPhase));
+    const fade = isToken ? Math.min(1, p.age * 3, (p.life - p.age) * 0.7) : 1;
+
+    ctx.save();
+    ctx.globalAlpha = clamp(p.alpha * fade, 0, 1);
+    ctx.translate(px, py);
+    ctx.rotate(p.rot);
+    if (p.glow) {
+      const gr = sz * 1.25;
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, gr);
+      g.addColorStop(0, 'rgba(255,214,236,0.42)');
+      g.addColorStop(1, 'rgba(255,214,236,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-gr, -gr, gr * 2, gr * 2);
+    }
+    ctx.scale(scaleX, scaleY);
+    ctx.drawImage(sprite, -sz * 0.55, -sz * 0.65, sz * 1.1, sz * 1.3);
+    ctx.restore();
+    return true;
+  }
+
+  function drawWindRibbons(w, h, dt) {
+    for (let i = windRibbons.length - 1; i >= 0; i--) {
+      const r = windRibbons[i];
+      r.progress += dt * 0.55;
+      if (r.progress >= 1.25) { windRibbons.splice(i, 1); continue; }
+      const alpha = Math.sin(clamp(r.progress, 0, 1) * Math.PI) * 0.48;
+      if (alpha <= 0.01) continue;
+
+      const headX = (1.12 - r.progress * 1.32) * w;
+      const tailLen = w * 0.36;
+      ctx.save();
+      ctx.lineCap = 'round';
+      const grad = ctx.createLinearGradient(headX, 0, headX + tailLen, 0);
+      grad.addColorStop(0, `rgba(${r.rgb.join(',')},0)`);
+      grad.addColorStop(0.28, `rgba(${r.rgb.join(',')},${alpha.toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${r.rgb.join(',')},0)`);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let s = 0; s <= 18; s++) {
+        const t = s / 18;
+        const x = headX + t * tailLen;
+        const y = (r.yBase + Math.sin(t * 4.5 + r.phase + r.progress * 4) * r.amp) * h;
+        if (s === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      if (r.label && r.progress > 0.15 && r.progress < 0.85) {
+        ctx.font = '600 12.5px "Segoe UI","Microsoft JhengHei",sans-serif';
+        ctx.textAlign = 'center';
+        if (currentScene().light) {
+          ctx.fillStyle = `rgba(116,24,68,${clamp(alpha * 2.1, 0, 0.96).toFixed(3)})`;
+          ctx.shadowColor = 'rgba(255,245,250,0.92)';
+          ctx.shadowBlur = 6;
+        } else {
+          ctx.fillStyle = `rgba(255,232,244,${clamp(alpha * 1.9, 0, 0.96).toFixed(3)})`;
+        }
+        ctx.fillText(r.label, headX + tailLen * 0.35, r.yBase * h - 18);
+      }
+      ctx.restore();
+    }
+  }
+
+  function resize() {
+    if (!canvas) return;
+    const bounds = container.getBoundingClientRect();
+    const scale = Math.min(1, maxWidth / Math.max(1, bounds.width), maxHeight / Math.max(1, bounds.height));
+    const w = Math.max(1, Math.round(bounds.width * scale));
+    const h = Math.max(1, Math.round(bounds.height * scale));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = plate.width = w;
+      canvas.height = plate.height = h;
+      bake();
+    }
+  }
+
+  function onPointerMove(e) {
+    if (!mouseWind || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+    pointer.vx = clamp((nx - pointer.x) * 18, -1.5, 1.5);
+    pointer.vy = clamp((ny - pointer.y) * 18, -1.5, 1.5);
+    pointer.x = nx;
+    pointer.y = ny;
+    pointer.active = true;
+  }
+  function onPointerLeave() { pointer.active = false; pointer.vx = pointer.vy = 0; }
+
+  function ensure() {
+    if (canvas) return;
+    canvas = document.createElement('canvas');
+    canvas.dataset.agSakura = '';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+    plate = document.createElement('canvas');
+    ctx = canvas.getContext('2d', { alpha: false });
+    container.append(canvas);
+    resize();
+    bake();
+    observer = new ResizeObserver(() => {
+      if (active && !document.hidden) { resize(); draw(0.016); }
+    });
+    observer.observe(container);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
+  }
+
+  function draw(dt = 0.04) {
+    if (!active || disposed || !ctx) return;
+    const start = performance.now();
+    const w = canvas.width;
+    const h = canvas.height;
+    const unit = clamp(Math.min(w, h) / 960, 0.72, 1.35);
+
+    if (gustStrength > 0) gustStrength = Math.max(0, gustStrength - dt * 0.45);
+    pointer.vx *= 0.85;
+    pointer.vy *= 0.85;
+
+    ctx.globalAlpha = 1;
+    ctx.drawImage(plate, 0, 0);
+
+    // Organic gentle breeze + token-triggered sakura blizzard gust
+    const baseWindX = -0.028 - Math.sin(time * 0.35) * 0.018 - gustStrength * 0.14;
+    const baseWindY = 0.008 + gustStrength * 0.032;
+
+    drawWindRibbons(w, h, dt);
+
+    for (const p of ambientPetals) {
+      stepAndPaintPetal(p, w, h, unit, dt, baseWindX, baseWindY, false);
+    }
+    for (let i = tokenPetals.length - 1; i >= 0; i--) {
+      if (!stepAndPaintPetal(tokenPetals[i], w, h, unit, dt, baseWindX, baseWindY, true)) {
+        tokenPetals.splice(i, 1);
+      }
+    }
+
+    frames++;
+    drawTime += performance.now() - start;
+  }
+
+  function stop() { clearTimeout(timer); timer = null; lastTick = 0; }
+  function shouldRun() { return active && motion && !document.hidden && !reduced.matches && !disposed; }
+  function tick() {
+    timer = null;
+    if (!shouldRun()) return;
+    const now = performance.now();
+    const dt = lastTick ? Math.min(0.12, (now - lastTick) / 1000) : 1 / fps;
+    lastTick = now;
+    time += dt;
+    draw(dt);
+    timer = setTimeout(tick, 1000 / fps);
+  }
+  function sync() {
+    stop();
+    if (!active || disposed) return;
+    resize();
+    draw(0.016);
+    if (shouldRun()) timer = setTimeout(tick, 1000 / fps);
+  }
+  function release() {
+    stop();
+    observer?.disconnect();
+    observer = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerleave', onPointerLeave);
+    tokenPetals.length = 0;
+    windRibbons.length = 0;
+    if (canvas) { canvas.remove(); canvas.width = canvas.height = 1; }
+    if (plate) plate.width = plate.height = 1;
+    canvas = null;
+    plate = null;
+    ctx = null;
+  }
+
+  const onVis = () => { if (document.hidden) stop(); else sync(); };
+  document.addEventListener('visibilitychange', onVis);
+  reduced.addEventListener('change', onVis);
+
+  return {
+    setBackdrop(url, id) {
+      if (disposed || !url || !id) return;
+      const img = new Image();
+      img.onload = () => {
+        if (disposed) return;
+        backdropCache.set(id, img);
+        if (id === sceneId && plate) { bake(); if (active) draw(0.016); }
+      };
+      img.src = url;
+    },
+    setScene(id) {
+      if (!sceneList.some(s => s.id === id) || sceneId === id) return;
+      sceneId = id;
+      if (plate) bake();
+      if (active) draw(0.016);
+    },
+    setPetalCount(count) {
+      ambientCount = clamp(Math.round(Number(count) || 46), 12, 100);
+      syncAmbient();
+    },
+    setMouseWind(enabled) {
+      mouseWind = enabled !== false;
+      if (!mouseWind) pointer.active = false;
+    },
+    triggerStorm(tier = 'neon', count = 38) {
+      if (disposed || !active) return false;
+      const labels = {
+        neon: '🌸 Neon 櫻吹雪',
+        hydrogen: '🌸 Hydrogen 暖金落櫻',
+        flash: '🌸 Flash 白雪櫻風',
+        wind: '🍃 東京夜櫻微風'
+      };
+      spawnSakuraStorm(tier === 'wind' ? 'other' : tier, count, labels[tier] || '🌸 櫻吹雪');
+      return true;
+    },
+    consumeTokenUsage(usage) {
+      if (disposed || !usage?.events?.length) return;
+      const perGust = usage.tokensPerCrystal || 40000;
+      for (const ev of usage.events) {
+        const tier = ev.tier || 'other';
+        const turnTokens = ev.tokens || 0;
+        tokenRemainder[tier] = (tokenRemainder[tier] || 0) + turnTokens;
+        let units = Math.floor(tokenRemainder[tier] / perGust);
+        if (units > 0) tokenRemainder[tier] %= perGust;
+        else if (turnTokens >= 1200) units = 1;
+        const petals = clamp(16 + units * 10, 18, 65);
+        if (shouldRun()) {
+          const pct = ev.cacheRatio >= 0.5 ? ` · 快取 ${Math.round(Math.min(1, ev.cacheRatio) * 100)}%` : '';
+          spawnSakuraStorm(tier, petals, `🌸 櫻吹雪${pct}`);
+        }
+      }
+    },
+    setActive(value, animate = true) {
+      if (disposed) return;
+      const changed = active !== value || motion !== animate;
+      active = value;
+      motion = animate;
+      if (!active) { release(); return; }
+      ensure();
+      if (changed) sync();
+    },
+    getDiagnostics: () => ({
+      active, sceneId, motion, running: timer !== null,
+      backdropReady: backdropCache.has(sceneId),
+      fpsLimit: fps, frames,
+      ambientPetals: ambientPetals.length,
+      tokenPetals: tokenPetals.length,
+      averageDrawMs: frames ? Number((drawTime / frames).toFixed(3)) : 0
+    }),
+    dispose() {
+      disposed = true;
+      active = false;
+      release();
+      backdropCache.clear();
+      petalSprites.clear();
+      document.removeEventListener('visibilitychange', onVis);
+      reduced.removeEventListener('change', onVis);
+    }
+  };
+},
+  [{"id":"meguro-night","name":"目黑川夜櫻","file":"sakura-meguro.jpg","light":false,"description":"滿屏粉白交錯的東京夜櫻樹海，暖燈籠映在水面上，白字超清晰。","preview":"radial-gradient(ellipse at 50% 20%, rgba(255,182,216,.48), rgba(255,244,248,.22) 45%, #160a18 88%)","palette":{"bgTop":"#170a19","bgBot":"#09050e","wind":[255,196,224]}},{"id":"tokyo-twilight","name":"東京暮櫻海","file":"sakura-twilight.jpg","light":false,"description":"藍調黃昏下滿滿粉白吉野櫻花海與遠方東京散景光暈。","preview":"radial-gradient(ellipse at 55% 24%, rgba(249,168,212,.48), rgba(167,139,250,.28) 48%, #130d24 88%)","palette":{"bgTop":"#140d24","bgBot":"#0b0816","wind":[255,210,234]}},{"id":"spring-tunnel","name":"新宿春晝櫻","file":"sakura-daylight.jpg","light":true,"description":"白晝滿天粉白櫻花隧道，介面自動切為奶油柔白淺色磨砂玻璃。","preview":"linear-gradient(155deg,#fff5f8 10%,#fbcfe8 52%,#f9a8d4 90%)","palette":{"bgTop":"#f8e6ee","bgBot":"#eed2df","wind":[232,121,174]}}]
 );
 
   </script>

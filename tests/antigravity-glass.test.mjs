@@ -4,13 +4,13 @@ import { mkdtemp, mkdir, writeFile, appendFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createGlassAppearance } from '../theme/glass-design.mjs';
-import { glassPresets, zeroGScenes, auroraScenes } from '../theme/glass-presets.mjs';
+import { glassPresets, zeroGScenes, auroraScenes, sakuraScenes } from '../theme/glass-presets.mjs';
 import { crystalTier, createAntigravityUsageCounter, createTokenFeed } from '../theme/token-feed.mjs';
 import { getWindowsAppearancePolicy } from '../theme/windows-compat.mjs';
 import { parseCredentialIdentity } from '../theme/account-switcher.mjs';
 
-test('glass-design computes valid light and dark palettes across all 5 modes', () => {
-  for (const mode of ['zerog', 'aurora', 'color', 'image', 'clear']) {
+test('glass-design computes valid light and dark palettes across all 6 modes', () => {
+  for (const mode of ['zerog', 'aurora', 'sakura', 'color', 'image', 'clear']) {
     const app = createGlassAppearance({
       mode,
       colors: glassPresets[0].colors,
@@ -29,8 +29,15 @@ test('glass-design computes valid light and dark palettes across all 5 modes', (
   });
   assert.equal(lightApp.theme, 'light');
   assert.equal(lightApp.variables['--ag-scheme'], 'light');
+
+  const daySakura = createGlassAppearance({ mode: 'sakura', sakuraScene: 'spring-tunnel', surfaceStrength: 50 });
+  assert.equal(daySakura.theme, 'light');
+  const nightSakura = createGlassAppearance({ mode: 'sakura', sakuraScene: 'meguro-night', surfaceStrength: 50 });
+  assert.equal(nightSakura.theme, 'dark');
+
   assert.equal(zeroGScenes.length, 4);
   assert.equal(auroraScenes.length, 4);
+  assert.equal(sakuraScenes.length, 3);
 });
 
 test('crystalTier classifies Antigravity models cleanly', () => {

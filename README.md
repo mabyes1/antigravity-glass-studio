@@ -19,6 +19,13 @@ Inspired by [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) 
 
 *Tokyo Cyber Rain: silky zero-banding aurora ribbons, multi-depth falling rain streaks, inverted-lens optical raindrops, and the Studio panel automatically harmonized in plum-rose glass.*
 
+### Tokyo Sakura Rain — Interwoven Pink & White Blossoms + Token-Triggered Sakura Blizzard 🌸
+| Meguro Night Sakura (Dark Glass + Studio Panel) | Shinjuku Spring Blossom Tunnel (Auto Light Glass) |
+| :---: | :---: |
+| ![Tokyo Meguro Night Sakura](docs/images/sakura-meguro.png) | ![Tokyo Spring Sakura Tunnel](docs/images/sakura-daylight.png) |
+
+*Every model turn sweeps a diagonal wind gust of 3D tumbling notched sakura petals across your screen (Neon glowing rose, Hydrogen warm gold-blush, Flash snow-white) with mouse-breeze interaction and automatic light/dark glass switching.*
+
 ### Immersive Fullscreen Worlds
 | Zero-G · Solar Forge (Molten Gold) | Aurora Rain · Kyoto Bamboo Garden (Emerald Jade) |
 | :---: | :---: |
@@ -32,6 +39,8 @@ Inspired by [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) 
   Four 16:9 3D PBR space sanctuary backdrops (*Obsidian Singularity*, *Celestial Prism*, *Solar Forge*, *Emerald Nexus*) paired with chroma-matted 3D PBR biomech crafts (Celestial Manta, Origami Phoenix, Astral Jellyfish, colossal Sky-Whale Leviathan) with undulating pose animation, floating parallax monoliths, mouse gravity field, Gravity Pulse, and Gravity Flip toys.
 - **Tokens Become Anti-Gravity Energy Crystals**
   Read-only incremental tailing of `%USERPROFILE%\.gemini\antigravity\brain\<id>\.system_generated\logs\transcript.jsonl` (only numeric token counts & model tiers cross CDP — zero prompt or message content). Every turn launches color-coded crystals floating **upward** against gravity (**Neon** cyan-violet, **Hydrogen** molten gold, **Flash** emerald) that up to 3 nearby crafts race to capture; turns with ≥ 50% prompt cache reuse pulse an ice-blue **Cache Aegis** shield ring.
+- **Tokyo Sakura Rain (東京櫻花雨 🌸)**
+  Three lush 16:9 Tokyo cherry blossom canopies (*Meguro Night Sakura*, *Tokyo Twilight Sakura*, *Shinjuku Spring Blossom Tunnel* with automatic **Light Frosted Glass** switching). True 3D tumbling notched sakura petals with mouse breeze swirl and **Token-triggered Sakura Blizzards (櫻吹雪)** on every model turn.
 - **Aurora Rain Observatory (極光雨)**
   Four nocturnal 16:9 scenes (*Polar Fjord*, *Tokyo Cyber Rain*, *Kyoto Bamboo Garden*, *Icelandic Volcanic Dusk*) beneath silky bilinear zero-banding aurora ribbons, multi-depth wind-slanted rain streaks, and **real optical-refraction glass droplets** (inverted background lens refraction, contact shadows, caustic crescents, beaded wake trails, and drop coalescence).
 - **Scene-Adaptive Glass UI**

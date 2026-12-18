@@ -2,9 +2,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGlassAppearance } from '../theme/glass-design.mjs';
-import { glassPresets, zeroGScenes, auroraScenes } from '../theme/glass-presets.mjs';
+import { glassPresets, zeroGScenes, auroraScenes, sakuraScenes } from '../theme/glass-presets.mjs';
 import { createZeroGLayer } from '../theme/zerog.mjs';
 import { createAuroraRainLayer } from '../theme/aurora-rain.mjs';
+import { createSakuraLayer } from '../theme/sakura.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const themeDir = join(root, 'theme');
@@ -23,7 +24,9 @@ const injectedScript = `window.__agGlassWin10Compat=false;window.__agGlassLocalA
   .replace('ZEROG_PLACEHOLDER', () => createZeroGLayer.toString())
   .replace('ZEROG_SCENES_PLACEHOLDER', () => JSON.stringify(zeroGScenes))
   .replace('AURORA_PLACEHOLDER', () => createAuroraRainLayer.toString())
-  .replace('AURORA_SCENES_PLACEHOLDER', () => JSON.stringify(auroraScenes));
+  .replace('AURORA_SCENES_PLACEHOLDER', () => JSON.stringify(auroraScenes))
+  .replace('SAKURA_PLACEHOLDER', () => createSakuraLayer.toString())
+  .replace('SAKURA_SCENES_PLACEHOLDER', () => JSON.stringify(sakuraScenes));
 
 const html = `<!doctype html>
 <html lang="zh-Hant">
@@ -51,7 +54,7 @@ const html = `<!doctype html>
   .msg h3 { margin: 0 0 6px; font-size: 15px; }
   .msg p { margin: 0 0 8px; font-size: 13.5px; }
   .msg p:last-child { margin-bottom: 0; }
-  .msg pre { margin: 8px 0 0; padding: 10px 12px; background: rgba(4,8,16,.48); font: 12px/1.55 ui-monospace, Consolas, monospace; overflow-x: auto; }
+  .msg pre { margin: 8px 0 0; padding: 10px 12px; background: var(--ag-soft, rgba(4,8,16,.48)); font: 12px/1.55 ui-monospace, Consolas, monospace; overflow-x: auto; }
   .demo-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
   .demo-actions button { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.18)); background: var(--ag-hover, rgba(255,255,255,.07)); color: inherit; cursor: pointer; font-size: 12px; }
   .demo-actions button:hover { background: var(--ag-selected, rgba(125,211,252,.2)); }

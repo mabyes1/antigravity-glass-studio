@@ -25,9 +25,16 @@ export function createGlassAppearance(prefs, imageURL = '') {
     'solar-dusk':  { base: [26, 13, 22], left: [251, 191, 36],  right: [244, 114, 182], floatTint: [72, 36, 52],  floatLight: [253, 200, 124], link: '#fde68a' }
   };
 
+  const SAKURA_THEMES = {
+    'meguro-night':   { base: [26, 12, 24],  left: [255, 178, 214], right: [255, 224, 236], floatTint: [74, 34, 58],  floatLight: [255, 192, 222], link: '#fbcfe8', light: false },
+    'tokyo-twilight': { base: [22, 14, 34],  left: [249, 168, 212], right: [192, 154, 248], floatTint: [62, 38, 82],  floatLight: [249, 182, 222], link: '#f9a8d4', light: false },
+    'spring-tunnel':  { base: [249, 236, 242], left: [244, 166, 202], right: [255, 240, 246], floatTint: [246, 226, 235], floatLight: [220, 108, 158], link: '#a82664', light: true }
+  };
+
   const color = prefs.mode === 'color';
   const zerog = prefs.mode === 'zerog';
   const aurora = prefs.mode === 'aurora';
+  const sakura = prefs.mode === 'sakura';
   const image = prefs.mode === 'image';
   const clear = prefs.mode === 'clear';
 
@@ -35,7 +42,9 @@ export function createGlassAppearance(prefs, imageURL = '') {
     ? (ZEROG_THEMES[prefs.zeroGScene] || ZEROG_THEMES['obsidian-core'])
     : aurora
       ? (AURORA_THEMES[prefs.auroraScene] || AURORA_THEMES['polar-cyan'])
-      : null;
+      : sakura
+        ? (SAKURA_THEMES[prefs.sakuraScene] || SAKURA_THEMES['meguro-night'])
+        : null;
 
   const base = sceneTheme
     ? sceneTheme.base
@@ -46,7 +55,7 @@ export function createGlassAppearance(prefs, imageURL = '') {
         : [0, 0, 0];
   const left = sceneTheme ? sceneTheme.left : color ? rgb(prefs.colors.left) : base;
   const right = sceneTheme ? sceneTheme.right : color ? rgb(prefs.colors.right) : base;
-  const light = color && luminance(base) > 0.28;
+  const light = sceneTheme?.light === true || (color && luminance(base) > 0.28);
 
   const tint = (color || sceneTheme) ? mix(base, mix(left, right, 0.5), sceneTheme ? 0.14 : 0.10) : base;
   let glass = light ? mix(tint, [255, 255, 255], 0.68) : mix(tint, [20, 24, 34], 0.30);
@@ -77,7 +86,9 @@ export function createGlassAppearance(prefs, imageURL = '') {
     ? `radial-gradient(ellipse at 52% 38%, ${alpha(left, 0.18)}, transparent 60%), radial-gradient(ellipse at 82% 76%, ${alpha(right, 0.16)}, transparent 58%), linear-gradient(168deg, ${solid(base)} 0%, #050712 100%)`
     : aurora
       ? `radial-gradient(ellipse at 32% 10%, ${alpha(left, 0.18)}, transparent 60%), radial-gradient(ellipse at 74% 28%, ${alpha(right, 0.16)}, transparent 56%), linear-gradient(176deg, ${solid(base)} 0%, #040812 100%)`
-      : color
+      : sakura
+        ? `radial-gradient(ellipse at 40% 18%, ${alpha(left, 0.22)}, transparent 62%), radial-gradient(ellipse at 80% 75%, ${alpha(right, 0.16)}, transparent 58%), ${solid(base)}`
+        : color
         ? `radial-gradient(ellipse at 6% 8%,${alpha(left, 0.46)},transparent 58%),radial-gradient(ellipse at 94% 92%,${alpha(right, 0.42)},transparent 60%),radial-gradient(ellipse at 58% -24%,${alpha(mix(left, right, 0.5), 0.18)},transparent 64%),${solid(base)}`
         : image && imageURL
           ? `linear-gradient(rgba(0,0,0,${prefs.imageShade / 100}),rgba(0,0,0,${prefs.imageShade / 100})),url(${JSON.stringify(imageURL)}) center/cover no-repeat`

@@ -176,7 +176,7 @@ h1 {
   border-radius: 12px;
 }
 
-.choices { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .segmented { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .choice,
@@ -215,6 +215,7 @@ h1 {
 
 #swatch-zerog { background: radial-gradient(circle at 40% 40%, #38e1ff, #8b5cf6 58%, #070b1a); }
 #swatch-aurora { background: linear-gradient(140deg, #061426 12%, #20c997 50%, #6366f1 85%); }
+#swatch-sakura { background: radial-gradient(circle at 35% 30%, #fff5f9, #f9a8d4 52%, #521b38); }
 #swatch-color { background: linear-gradient(135deg, #26b6d4, #8b5cf6); }
 #swatch-image { background: linear-gradient(155deg, #9db4c4 44%, #4f7868 46%, #203238); }
 #swatch-clear { background: linear-gradient(135deg, #ffffff44, #ffffff08), repeating-conic-gradient(#555 0% 25%, #757575 0% 50%) 0 0/8px 8px; }
@@ -243,6 +244,10 @@ h1 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.scene-grid.three-col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .scene-card {

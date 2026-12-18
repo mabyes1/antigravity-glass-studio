@@ -5,9 +5,10 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { release, homedir } from 'node:os';
 import { createGlassAppearance } from './glass-design.mjs';
-import { glassPresets, zeroGScenes, auroraScenes } from './glass-presets.mjs';
+import { glassPresets, zeroGScenes, auroraScenes, sakuraScenes } from './glass-presets.mjs';
 import { createZeroGLayer } from './zerog.mjs';
 import { createAuroraRainLayer } from './aurora-rain.mjs';
+import { createSakuraLayer } from './sakura.mjs';
 import { startBackdropWatch } from './native-watch.mjs';
 import { getWindowsAppearancePolicy } from './windows-compat.mjs';
 import { createTokenFeed } from './token-feed.mjs';
@@ -18,7 +19,7 @@ const exec = promisify(execFile);
 const dir = dirname(fileURLToPath(import.meta.url));
 const runtime = join(dir, '.runtime');
 const compatibility = getWindowsAppearancePolicy(release()).compatibility;
-const THEME_VERSION = '7-adaptive-panel-tint';
+const THEME_VERSION = '8.1-tokyo-sakura-polish';
 const defaultPort = Number(process.env.ANTIGRAVITY_GLASS_CDP_PORT) || 9233;
 
 await mkdir(runtime, { recursive: true });
@@ -38,6 +39,7 @@ try {
   const allowedAssets = new Set([
     ...zeroGScenes.map(s => s.file).filter(Boolean),
     ...auroraScenes.map(s => s.backdropFile).filter(Boolean),
+    ...sakuraScenes.map(s => s.file).filter(Boolean),
     'zerog-crafts-atlas.png',
     'zerog-monoliths-atlas.png'
   ]);
@@ -134,7 +136,9 @@ try {
       .replace('ZEROG_PLACEHOLDER', () => createZeroGLayer.toString())
       .replace('ZEROG_SCENES_PLACEHOLDER', () => JSON.stringify(zeroGScenes))
       .replace('AURORA_PLACEHOLDER', () => createAuroraRainLayer.toString())
-      .replace('AURORA_SCENES_PLACEHOLDER', () => JSON.stringify(auroraScenes));
+      .replace('AURORA_SCENES_PLACEHOLDER', () => JSON.stringify(auroraScenes))
+      .replace('SAKURA_PLACEHOLDER', () => createSakuraLayer.toString())
+      .replace('SAKURA_SCENES_PLACEHOLDER', () => JSON.stringify(sakuraScenes));
   }
 
   function call(method, params = {}) {

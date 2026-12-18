@@ -8,7 +8,9 @@
   createZeroG,
   zeroGScenes,
   createAurora,
-  auroraScenes
+  auroraScenes,
+  createSakura,
+  sakuraScenes
 ) {
   window.__agGlassPanel?.dispose(false);
   window.__agUsageShortcuts?.dispose();
@@ -202,24 +204,34 @@
     auroraMotion: true,
     auroraOpacity: 92,
     rainDensity: 64,
+    sakuraScene: sakuraScenes[0]?.id || 'meguro-night',
+    sakuraMotion: true,
+    sakuraOpacity: 94,
+    sakuraPetals: 46,
+    sakuraWind: true,
     ...saved
   };
-  if (!['zerog', 'aurora', 'color', 'image', 'clear', 'original'].includes(prefs.mode)) prefs.mode = 'zerog';
+  if (!['zerog', 'aurora', 'sakura', 'color', 'image', 'clear', 'original'].includes(prefs.mode)) prefs.mode = 'zerog';
   if (!zeroGScenes.some(s => s.id === prefs.zeroGScene)) prefs.zeroGScene = zeroGScenes[0]?.id || 'obsidian-core';
   if (!auroraScenes.some(s => s.id === prefs.auroraScene)) prefs.auroraScene = auroraScenes[0]?.id || 'polar-cyan';
+  if (!sakuraScenes.some(s => s.id === prefs.sakuraScene)) prefs.sakuraScene = sakuraScenes[0]?.id || 'meguro-night';
   prefs.opacity = num(prefs.opacity, 55, 100, 86);
   prefs.backgroundOpacity = num(prefs.backgroundOpacity, 0, 100, 48);
   prefs.zeroGOpacity = num(prefs.zeroGOpacity, 0, 100, 92);
   prefs.auroraOpacity = num(prefs.auroraOpacity, 0, 100, 92);
+  prefs.sakuraOpacity = num(prefs.sakuraOpacity, 20, 100, 94);
   prefs.droneCount = Math.round(num(prefs.droneCount, 6, 36, 16));
   prefs.rainDensity = Math.round(num(prefs.rainDensity, 0, 120, 64));
+  prefs.sakuraPetals = Math.round(num(prefs.sakuraPetals, 12, 100, 46));
   prefs.imageShade = num(prefs.imageShade, 0, 65, 28);
   prefs.surfaceStrength = num(prefs.surfaceStrength, 0, 100, 46);
   prefs.keepForeground = prefs.keepForeground !== false;
   prefs.backgroundBlur = prefs.backgroundBlur === true;
   prefs.zeroGMotion = prefs.zeroGMotion !== false;
   prefs.auroraMotion = prefs.auroraMotion !== false;
+  prefs.sakuraMotion = prefs.sakuraMotion !== false;
   prefs.mouseGravity = prefs.mouseGravity !== false;
+  prefs.sakuraWind = prefs.sakuraWind !== false;
   prefs.colors = { ...defaultColors, ...saved?.colors };
   for (const k of Object.keys(defaultColors)) {
     if (!/^#[0-9a-f]{6}$/i.test(prefs.colors[k])) prefs.colors[k] = defaultColors[k];
@@ -244,6 +256,7 @@
 
   const zeroG = createZeroG(background, zeroGScenes);
   const aurora = createAurora(background, auroraScenes);
+  const sakura = createSakura(background, sakuraScenes);
 
   // On-demand PBR asset streaming (CDP Blob URLs in Antigravity, or local relative paths in Preview-Studio.html)
   const assetURLs = new Map();
@@ -270,6 +283,17 @@
       if (s.backdropFile === file) {
         aurora.setBackdrop(url, s.id);
         const preview = shadow.querySelector(`#aurora-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
+        if (preview) {
+          preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
+          preview.style.backgroundSize = 'cover';
+          preview.style.backgroundPosition = 'center';
+        }
+      }
+    }
+    for (const s of sakuraScenes) {
+      if (s.file === file) {
+        sakura.setBackdrop(url, s.id);
+        const preview = shadow.querySelector(`#sakura-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
         if (preview) {
           preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
           preview.style.backgroundSize = 'cover';
@@ -317,6 +341,12 @@
       requestAsset(cur?.backdropFile);
       for (const s of auroraScenes) {
         if (s.backdropFile && s.backdropFile !== cur?.backdropFile) requestAsset(s.backdropFile);
+      }
+    } else if (prefs.mode === 'sakura') {
+      const cur = sakuraScenes.find(s => s.id === prefs.sakuraScene) || sakuraScenes[0];
+      requestAsset(cur?.file);
+      for (const s of sakuraScenes) {
+        if (s.file && s.file !== cur?.file) requestAsset(s.file);
       }
     }
   }
@@ -456,6 +486,7 @@
         <div class="choices" role="group" aria-label="背景模式">
           <button class="choice" data-mode="zerog"><span class="swatch" id="swatch-zerog"></span>反重力</button>
           <button class="choice" data-mode="aurora"><span class="swatch" id="swatch-aurora"></span>極光雨</button>
+          <button class="choice" data-mode="sakura"><span class="swatch" id="swatch-sakura"></span>櫻花雨</button>
           <button class="choice" data-mode="color"><span class="swatch" id="swatch-color"></span>配色</button>
           <button class="choice" data-mode="image"><span class="swatch" id="swatch-image"></span>圖片</button>
           <button class="choice" data-mode="clear"><span class="swatch" id="swatch-clear"></span>清透</button>
@@ -514,6 +545,25 @@
           <label style="margin-top:10px"><span>動態模擬（極光與滑落雨滴）</span><input id="aurora-motion" type="checkbox"></label>
           <label class="range-label" for="aurora-opacity">極光夜色濃度<output id="aurora-opacity-value"></output></label>
           <input id="aurora-opacity" type="range" min="20" max="100" step="1">
+        </div>
+
+        <div id="sakura-control" class="card-box" hidden>
+          <div class="section-heading"><strong>東京櫻花雨</strong><span>粉白櫻花海 · 燒 Token 下櫻吹雪</span></div>
+          <div id="sakura-gallery" class="scene-grid three-col"></div>
+          <p class="note" id="sakura-desc"></p>
+          <label class="range-label" for="sakura-petals">常駐飄落花瓣<output id="sakura-petals-value"></output></label>
+          <input id="sakura-petals" type="range" min="12" max="100" step="2">
+          <div class="section-heading"><strong>手動吹起櫻吹雪</strong><span>不消耗真實額度</span></div>
+          <div class="launch-grid">
+            <button class="launch-btn" data-sakura="neon"><span>🌸 Neon 櫻吹雪</span><span>42 瓣</span></button>
+            <button class="launch-btn" data-sakura="hydrogen"><span>☀️ 暖金落櫻</span><span>38 瓣</span></button>
+            <button class="launch-btn" data-sakura="flash"><span>❄️ 白雪櫻風</span><span>40 瓣</span></button>
+            <button class="launch-btn" data-sakura="wind"><span>🍃 東京春風</span><span>席捲</span></button>
+          </div>
+          <label style="margin-top:12px"><span>滑鼠微風（游標帶起花瓣旋轉）</span><input id="sakura-wind" type="checkbox"></label>
+          <label style="margin-top:8px"><span>動態模擬（3D 翻飛花瓣與櫻吹雪）</span><input id="sakura-motion" type="checkbox"></label>
+          <label class="range-label" for="sakura-opacity">櫻花樹海濃度<output id="sakura-opacity-value"></output></label>
+          <input id="sakura-opacity" type="range" min="20" max="100" step="1">
         </div>
 
         <div id="color-control" hidden>
@@ -586,7 +636,8 @@
     } else if (prefs.keepForeground && !compatibility) {
       const bgOp = prefs.mode === 'zerog' ? prefs.zeroGOpacity
         : prefs.mode === 'aurora' ? prefs.auroraOpacity
-          : prefs.backgroundOpacity;
+          : prefs.mode === 'sakura' ? prefs.sakuraOpacity
+            : prefs.backgroundOpacity;
       payload = { mode: 'background', opacity: bgOp, blur: prefs.backgroundBlur && (prefs.mode === 'clear' || bgOp < 95) };
     } else if (!prefs.keepForeground) {
       payload = { mode: 'set', opacity: prefs.opacity, blur: false };
@@ -608,6 +659,7 @@
       background.style.cssText = '';
       zeroG.setActive(false, false);
       aurora.setActive(false, false);
+      sakura.setActive(false, false);
       clearSurfaceTags();
       syncNative();
       renderUi();
@@ -623,9 +675,11 @@
       ? prefs.zeroGOpacity / 100
       : prefs.mode === 'aurora'
         ? prefs.auroraOpacity / 100
-        : prefs.mode === 'clear'
-          ? (compatibility ? 0.85 : prefs.backgroundOpacity / 100)
-          : (prefs.keepForeground && !compatibility ? prefs.backgroundOpacity / 100 : 1);
+        : prefs.mode === 'sakura'
+          ? prefs.sakuraOpacity / 100
+          : prefs.mode === 'clear'
+            ? (compatibility ? 0.85 : prefs.backgroundOpacity / 100)
+            : (prefs.keepForeground && !compatibility ? prefs.backgroundOpacity / 100 : 1);
 
     background.style.background = app.background;
     background.style.opacity = String(Math.max(0, Math.min(1, bgOpacity)));
@@ -638,6 +692,11 @@
     aurora.setScene(prefs.auroraScene);
     aurora.setRainDensity(prefs.rainDensity);
     aurora.setActive(prefs.mode === 'aurora', prefs.auroraMotion);
+
+    sakura.setScene(prefs.sakuraScene);
+    sakura.setPetalCount(prefs.sakuraPetals);
+    sakura.setMouseWind(prefs.sakuraWind);
+    sakura.setActive(prefs.mode === 'sakura', prefs.sakuraMotion);
 
     ensureModeAssets();
     scheduleSurfaceScan();
@@ -666,8 +725,9 @@
       btn.setAttribute('aria-pressed', String(btn.dataset.mode === prefs.mode));
     }
     const modeNames = {
-      zerog: '反重力星環 · 3D 失重晶核與光翼精靈',
-      aurora: '極光微雨觀測窗 · 磁暴光幕與滑落雨滴',
+      zerog: '反重力星環 · 3D PBR 艦隊與能量晶核',
+      aurora: '極光微雨觀測窗 · 絲滑極光與折射雨滴',
+      sakura: '東京櫻花雨 · 粉白櫻花海與 Token 櫻吹雪',
       color: '精選玻璃配色 · 自動明暗對比計算',
       image: imageName ? `自訂圖片 · ${imageName}` : '自訂本機背景圖片',
       clear: '純淨清透玻璃 · 原生桌面透視',
@@ -677,6 +737,7 @@
 
     $('zerog-control').hidden = prefs.mode !== 'zerog';
     $('aurora-control').hidden = prefs.mode !== 'aurora';
+    $('sakura-control').hidden = prefs.mode !== 'sakura';
     $('color-control').hidden = prefs.mode !== 'color';
     $('image-control').hidden = prefs.mode !== 'image';
 
@@ -705,6 +766,18 @@
     $('aurora-motion').checked = prefs.auroraMotion;
     $('aurora-opacity').value = String(prefs.auroraOpacity);
     $('aurora-opacity-value').textContent = `${prefs.auroraOpacity}%`;
+
+    const curSK = sakuraScenes.find(s => s.id === prefs.sakuraScene) || sakuraScenes[0];
+    $('sakura-desc').textContent = curSK?.description || '';
+    for (const b of shadow.querySelectorAll('#sakura-gallery .scene-card')) {
+      b.setAttribute('aria-pressed', String(b.dataset.scene === prefs.sakuraScene));
+    }
+    $('sakura-petals').value = String(prefs.sakuraPetals);
+    $('sakura-petals-value').textContent = `${prefs.sakuraPetals} 瓣`;
+    $('sakura-wind').checked = prefs.sakuraWind;
+    $('sakura-motion').checked = prefs.sakuraMotion;
+    $('sakura-opacity').value = String(prefs.sakuraOpacity);
+    $('sakura-opacity-value').textContent = `${prefs.sakuraOpacity}%`;
 
     $('color-base').value = prefs.colors.base;
     $('color-left').value = prefs.colors.left;
@@ -767,6 +840,14 @@
     btn.onclick = () => { prefs.auroraScene = s.id; prefs.mode = 'aurora'; apply(); };
     $('aurora-gallery').append(btn);
   }
+  for (const s of sakuraScenes) {
+    const btn = document.createElement('button');
+    btn.className = 'scene-card';
+    btn.dataset.scene = s.id;
+    btn.innerHTML = `<span class="scene-preview" style="background:${s.preview}"></span><strong>${s.name}</strong>`;
+    btn.onclick = () => { prefs.sakuraScene = s.id; prefs.mode = 'sakura'; apply(); };
+    $('sakura-gallery').append(btn);
+  }
   for (const p of presets) {
     const app = appearanceFor({ mode: 'color', colors: p.colors, surfaceStrength: 50 });
     const btn = document.createElement('button');
@@ -786,6 +867,7 @@
       // Preload scene thumbnails when studio panel opens
       for (const s of zeroGScenes) requestAsset(s.file);
       for (const s of auroraScenes) requestAsset(s.backdropFile);
+      for (const s of sakuraScenes) requestAsset(s.file);
     }
   };
   $('toggle').onclick = () => setOpen($('panel').hidden);
@@ -807,6 +889,13 @@
 
   for (const btn of shadow.querySelectorAll('.launch-btn')) {
     btn.onclick = () => {
+      if (btn.dataset.sakura) {
+        if (prefs.mode !== 'sakura') { prefs.mode = 'sakura'; apply(); }
+        if (!prefs.sakuraMotion) { setStatus('請先開啟「動態模擬」才能吹起櫻吹雪。'); return; }
+        sakura.triggerStorm(btn.dataset.sakura, 42);
+        setOpen(false);
+        return;
+      }
       if (prefs.mode !== 'zerog') { prefs.mode = 'zerog'; apply(); }
       if (!prefs.zeroGMotion) { setStatus('請先開啟「動態模擬」才能投射晶核。'); return; }
       if (btn.dataset.tier) {
@@ -829,6 +918,11 @@
   $('aurora-motion').onchange = e => { prefs.auroraMotion = e.target.checked; apply(); };
   $('aurora-opacity').oninput = e => { prefs.auroraOpacity = Number(e.target.value); apply(); };
   $('aurora-pulse-btn').onclick = () => { aurora.pulseAurora(1.2); setOpen(false); };
+
+  $('sakura-petals').oninput = e => { prefs.sakuraPetals = Number(e.target.value); apply(); };
+  $('sakura-wind').onchange = e => { prefs.sakuraWind = e.target.checked; apply(); };
+  $('sakura-motion').onchange = e => { prefs.sakuraMotion = e.target.checked; apply(); };
+  $('sakura-opacity').oninput = e => { prefs.sakuraOpacity = Number(e.target.value); apply(); };
 
   for (const [id, key] of [['color-base', 'base'], ['color-left', 'left'], ['color-right', 'right']]) {
     $(id).oninput = e => { prefs.colors[key] = e.target.value; prefs.mode = 'color'; apply(); };
@@ -883,6 +977,7 @@
       renderTelemetry();
       if (usage.events?.length) {
         zeroG.consumeTokenUsage(usage);
+        sakura.consumeTokenUsage(usage);
         if (prefs.mode === 'aurora') aurora.pulseAurora(Math.min(1.4, 0.5 + usage.events.length * 0.3));
       }
     },
@@ -890,6 +985,7 @@
       mode: prefs.mode,
       zeroG: zeroG.getDiagnostics(),
       aurora: aurora.getDiagnostics(),
+      sakura: sakura.getDiagnostics(),
       taggedSurfaces: taggedNodes.size
     }),
     dispose(restore = false) {
@@ -901,6 +997,7 @@
       window.removeEventListener('keydown', onKeyDown);
       zeroG.dispose();
       aurora.dispose();
+      sakura.dispose();
       clearSurfaceTags();
       if (imageURL) URL.revokeObjectURL(imageURL);
       host.remove();
@@ -924,5 +1021,7 @@
   ZEROG_PLACEHOLDER,
   ZEROG_SCENES_PLACEHOLDER,
   AURORA_PLACEHOLDER,
-  AURORA_SCENES_PLACEHOLDER
+  AURORA_SCENES_PLACEHOLDER,
+  SAKURA_PLACEHOLDER,
+  SAKURA_SCENES_PLACEHOLDER
 );

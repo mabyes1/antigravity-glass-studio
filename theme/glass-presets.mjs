@@ -129,3 +129,33 @@ export const auroraScenes = [
     }
   }
 ];
+
+export const sakuraScenes = [
+  {
+    id: 'meguro-night',
+    name: '目黑川夜櫻',
+    file: 'sakura-meguro.jpg',
+    light: false,
+    description: '滿屏粉白交錯的東京夜櫻樹海，暖燈籠映在水面上，白字超清晰。',
+    preview: 'radial-gradient(ellipse at 50% 20%, rgba(255,182,216,.48), rgba(255,244,248,.22) 45%, #160a18 88%)',
+    palette: { bgTop: '#170a19', bgBot: '#09050e', wind: [255, 196, 224] }
+  },
+  {
+    id: 'tokyo-twilight',
+    name: '東京暮櫻海',
+    file: 'sakura-twilight.jpg',
+    light: false,
+    description: '藍調黃昏下滿滿粉白吉野櫻花海與遠方東京散景光暈。',
+    preview: 'radial-gradient(ellipse at 55% 24%, rgba(249,168,212,.48), rgba(167,139,250,.28) 48%, #130d24 88%)',
+    palette: { bgTop: '#140d24', bgBot: '#0b0816', wind: [255, 210, 234] }
+  },
+  {
+    id: 'spring-tunnel',
+    name: '新宿春晝櫻',
+    file: 'sakura-daylight.jpg',
+    light: true,
+    description: '白晝滿天粉白櫻花隧道，介面自動切為奶油柔白淺色磨砂玻璃。',
+    preview: 'linear-gradient(155deg,#fff5f8 10%,#fbcfe8 52%,#f9a8d4 90%)',
+    palette: { bgTop: '#f8e6ee', bgBot: '#eed2df', wind: [232, 121, 174] }
+  }
+];

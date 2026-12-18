@@ -111,7 +111,11 @@ try {
       if (panel.hidden) toggle.click();
       sh.querySelector('.choice[data-mode="${mode}"]')?.click();
       if (${JSON.stringify(scene)}) {
-        const sel = ${mode === 'zerog' ? `'#zerog-gallery .scene-card[data-scene="${scene}"]'` : `'#aurora-gallery .scene-card[data-scene="${scene}"]'`};
+        const sel = ${mode === 'zerog'
+          ? `'#zerog-gallery .scene-card[data-scene="${scene}"]'`
+          : mode === 'aurora'
+            ? `'#aurora-gallery .scene-card[data-scene="${scene}"]'`
+            : `'#sakura-gallery .scene-card[data-scene="${scene}"]'`};
         sh.querySelector(sel)?.click();
       }
       const sr = sh.getElementById('surface-strength');
@@ -160,6 +164,24 @@ try {
   await configure({ mode: 'aurora', scene: 'kyoto-jade', openPanel: false, surfaceStrength: 28, rainDensity: 90 });
   await sleep(2200);
   await shot('aurora-kyoto-rain.png');
+
+  // Shot 5: Tokyo Sakura Rain — Meguro Night Sakura with open Studio panel + live Sakura Blizzard!
+  await configure({ mode: 'sakura', scene: 'meguro-night', openPanel: true, surfaceStrength: 30 });
+  await sleep(1400);
+  await evalJs(`(() => {
+    document.getElementById('sim-neon').click();
+    const sh = document.getElementById('ag-glass-switcher').shadowRoot;
+    if (sh.getElementById('panel').hidden) sh.getElementById('toggle').click();
+  })()`);
+  await sleep(1400);
+  await shot('sakura-meguro.png');
+
+  // Shot 6: Tokyo Spring Sakura Tunnel fullscreen (auto Light frosted glass + drifting pink-white petals!)
+  await configure({ mode: 'sakura', scene: 'spring-tunnel', openPanel: false, surfaceStrength: 34 });
+  await sleep(800);
+  await evalJs(`document.getElementById('sim-flash').click();`);
+  await sleep(1400);
+  await shot('sakura-daylight.png');
 
   ws.close();
 } finally {
