@@ -54,12 +54,17 @@ Inspired by [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) 
 Open [Preview-Studio.html](Preview-Studio.html) directly in any Chromium/Edge browser to test all 5 modes, live physics toys, and color harmonization.
 
 ### 2. Seamless Auto-Start Install (Recommended — Zero Console Window)
-1. Double-click **`Install-AutoStart.cmd`**. It automatically:
+1. **Download to a permanent folder** (keep this folder in place while using the theme):
+   ```powershell
+   git clone https://github.com/mabyes1/antigravity-glass-studio.git
+   ```
+   *(Or click **Code → Download ZIP** on GitHub and extract it anywhere you won't delete.)*
+2. Double-click **`Install-AutoStart.cmd`**. It automatically:
    - Compiles the tiny Windows native helpers (`ThemeWindow.dll`, `NativeBackdropWatch.exe`, and the GUI-subsystem zero-window `GlassHostLauncher.exe`) using built-in `csc.exe` (no .NET SDK or admin rights required).
    - Backs up and updates your Start Menu, Taskbar, and Desktop `Antigravity` shortcuts to pass `--remote-debugging-port=9233`.
    - Registers a current-user Windows logon Scheduled Task (**`Antigravity Glass Studio`**) with a 5-minute silent watchdog so the theme attaches automatically every time you open Antigravity or reboot.
-2. If Antigravity was already open without the flag, fully quit it once (including tray icon) and reopen from your normal Antigravity icon.
-3. Want to remove everything cleanly? Double-click **`Uninstall-AutoStart.cmd`** — it stops the host, removes the scheduled task, and restores all original shortcuts.
+3. If Antigravity was already open without the flag, fully quit it once (including tray icon) and reopen from your normal Start Menu icon. *(If you previously pinned an older Taskbar icon, unpin and re-pin from the Start Menu once.)*
+4. Want to move/delete the folder or uninstall cleanly? Double-click **`Uninstall-AutoStart.cmd`** first — it stops the host, removes the scheduled task, and restores all original shortcuts.
 
 *(Prefer manual one-off runs instead of auto-start? Use **`Start-Antigravity-Glass.cmd`** and **`Stop-Glass.cmd`**.)*
 

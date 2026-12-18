@@ -62,12 +62,17 @@
 直接用瀏覽器打開 [Preview-Studio.html](Preview-Studio.html) 即可體驗全部 5 種模式與物理玩具。
 
 ### 2. 一鍵無感自動啟動安裝（推薦・零黑窗）
-1. 直接雙擊 **`Install-AutoStart.cmd`**，會自動完成三件事（免管理員權限、免額外裝 SDK）：
+1. **下載到固定資料夾**（使用期間請保留該資料夾，搬移或刪除前先解除安裝）：
+   ```powershell
+   git clone https://github.com/mabyes1/antigravity-glass-studio.git
+   ```
+   *（或在 GitHub 右上角點 **Code → Download ZIP** 下載解壓縮到固定位置。）*
+2. 直接雙擊 **`Install-AutoStart.cmd`**，會自動完成三件事（免管理員權限、免額外裝 SDK）：
    - 用 Windows 內建 `csc.exe` 編譯原生 DWM 與零黑窗啟動器（`ThemeWindow.dll`、`NativeBackdropWatch.exe`、`GlassHostLauncher.exe`）。
    - 自動備份並幫開始功能表、工作列、桌面的 Antigravity 捷徑補上 `--remote-debugging-port=9233`。
    - 註冊目前帳戶的 Windows 登入排程 **`Antigravity Glass Studio`**（附 5 分鐘守護重啟機制），以後重開機或點原本的 Antigravity 圖示就會無感自動掛載。
-2. 若安裝前 Antigravity 已經開著且未帶參數，先完整退出一次（含系統匣），之後從平常的圖示開啟即可。
-3. 隨時想完整解除與還原：雙擊 **`Uninstall-AutoStart.cmd`**，會停止背景助手、移除排程並還原所有原始捷徑。
+3. 若安裝前 Antigravity 已經開著且未帶參數，先完整退出一次（含系統匣），之後從平常的開始功能表開啟即可。*（若先前在工作列釘過舊圖示，取消釘選後從開始功能表重釘一次即可連動。）*
+4. 隨時想完整解除與還原：雙擊 **`Uninstall-AutoStart.cmd`**，會停止背景助手、移除排程並還原所有原始捷徑。
 
 *（只想單次手動試用不設自啟，也可以直接點 **`Start-Antigravity-Glass.cmd`** 與 **`Stop-Glass.cmd`**。）*
 
