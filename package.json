@@ -1,0 +1,13 @@
+{
+  "name": "antigravity-glass-studio",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Zero-G PBR Sanctuary, Optical-Refraction Aurora Rain, Windows 11 Native Acrylic Glass, Live Token Crystals, Quota HUD & DPAPI Account Switcher for Antigravity Desktop.",
+  "scripts": {
+    "start": "node theme/theme-host.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build:preview": "node scripts/build-preview.mjs",
+    "build:native": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Build-NativeHelpers.ps1"
+  }
+}

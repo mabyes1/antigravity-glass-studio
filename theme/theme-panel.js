@@ -1,0 +1,928 @@
+// Runs inside the Antigravity Electron renderer (or standalone preview).
+// All custom images remain in local IndexedDB; zero remote uploads.
+(function installAntigravityGlass(
+  css,
+  appearanceFor,
+  presets,
+  panelCss,
+  createZeroG,
+  zeroGScenes,
+  createAurora,
+  auroraScenes
+) {
+  window.__agGlassPanel?.dispose(false);
+  window.__agUsageShortcuts?.dispose();
+  for (const id of ['ag-glass-style', 'ag-glass-background', 'ag-glass-switcher', 'ag-usage-shortcuts']) {
+    document.getElementById(id)?.remove();
+  }
+
+  // Mirror Antigravity's own rendered UserStatus (React fiber) into a sleek topbar quota HUD.
+  function installUsageShortcuts() {
+    const qHost = document.createElement('div');
+    qHost.id = 'ag-usage-shortcuts';
+    const qShadow = qHost.attachShadow({ mode: 'open' });
+    qShadow.innerHTML = `<style>
+      :host {
+        position: fixed; top: 7px; left: 268px; z-index: 2147482900;
+        -webkit-app-region: no-drag;
+        color: var(--ag-primary, #f4f7fc);
+        font: 12px/1.2 "Segoe UI", "Microsoft JhengHei", sans-serif;
+      }
+      nav { display: flex; gap: 6px; align-items: center; }
+      button {
+        font: inherit; color: inherit; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        height: 28px; padding: 0 10px; border-radius: 999px;
+        border: 1px solid var(--ag-stroke, rgba(220,238,255,0.16));
+        background: color-mix(in srgb, var(--ag-float, #121a2a) 82%, transparent);
+        backdrop-filter: blur(18px) saturate(135%);
+        box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255,255,255,0.16)), 0 4px 14px rgba(0,0,0,0.2);
+        white-space: nowrap;
+      }
+      button:hover {
+        background: color-mix(in srgb, var(--ag-float, #121a2a) 68%, var(--ag-float-accent, #7dd3fc));
+        border-color: color-mix(in srgb, var(--ag-float-accent, #7dd3fc) 55%, transparent);
+      }
+      span { opacity: 0.78; font-size: 11.5px; }
+      strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .meter { width: 32px; height: 3.5px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; }
+      .meter i { display: block; height: 100%; width: 0%; transition: width 260ms ease; }
+      #q-gemini .meter i { background: linear-gradient(90deg, #38bdf8, #34d399); }
+      #q-claude .meter i { background: linear-gradient(90deg, #a78bfa, #f472b6); }
+      @media (max-width: 1120px) { .meter { display: none; } }
+      @media (max-width: 820px) { :host { display: none; } }
+    </style>
+    <nav aria-label="Antigravity 額度快捷列">
+      <button id="q-gemini" title="讀取 Gemini 額度中…"><span>Gemini</span><strong>—</strong><b class="meter"><i></i></b></button>
+      <button id="q-claude" title="讀取 Claude 額度中…"><span>Claude</span><strong>—</strong><b class="meter"><i></i></b></button>
+    </nav>`;
+    document.body.append(qHost);
+
+    let qDisposed = false;
+    function findUserStatus() {
+      const rootEl = document.querySelector('.agy-shell') || document.body.firstElementChild;
+      const fKey = rootEl && Object.keys(rootEl).find(k => k.startsWith('__reactFiber$'));
+      if (!fKey) return null;
+      let cur = rootEl[fKey];
+      while (cur && cur.return) cur = cur.return;
+      const visited = new Set();
+      const stack = [cur];
+      while (stack.length && visited.size < 6500) {
+        const f = stack.pop();
+        if (!f || visited.has(f)) continue;
+        visited.add(f);
+        let st = f.memoizedState, hops = 0;
+        while (st && hops++ < 22) {
+          const val = st.memoizedState;
+          if (val && typeof val === 'object' && !Array.isArray(val) && val.$typeName === 'exa.codeium_common_pb.UserStatus') {
+            return val;
+          }
+          st = st.next;
+        }
+        if (f.child) stack.push(f.child);
+        if (f.sibling) stack.push(f.sibling);
+      }
+      return null;
+    }
+
+    function extractStatus() {
+      const us = findUserStatus();
+      if (!us) return null;
+      const models = us.cascadeModelConfigData?.clientModelConfigs || [];
+      let gemini = null, claude = null;
+      const lines = [];
+      const seen = new Set();
+      for (const m of models) {
+        const label = String(m.label || '').replace(/\s*\([^)]+\)\s*$/, '');
+        const frac = m.quotaInfo?.remainingFraction;
+        const resetSec = m.quotaInfo?.resetTime?.seconds != null ? Number(m.quotaInfo.resetTime.seconds) : null;
+        const pct = Number.isFinite(frac) ? Math.round(Math.max(0, Math.min(1, frac)) * 100) : null;
+        if (label && !seen.has(label) && pct !== null) {
+          seen.add(label);
+          lines.push(`${label}: ${pct}%`);
+        }
+        if (/gemini|neon|carbon|hydrogen|orchestrator/i.test(label) && pct !== null && !gemini) {
+          gemini = { pct, resetSec };
+        }
+        if (/claude/i.test(label) && pct !== null && !claude) {
+          claude = { pct, resetSec };
+        }
+      }
+      const creditEntry = us.userTier?.availableCredits?.[0];
+      const credits = creditEntry?.creditAmount != null
+        ? Number(creditEntry.creditAmount)
+        : (us.planStatus?.availablePromptCredits != null ? Number(us.planStatus.availablePromptCredits) : null);
+      return {
+        email: typeof us.email === 'string' ? us.email : '',
+        name: typeof us.name === 'string' ? us.name : '',
+        plan: us.userTier?.name || us.planStatus?.planInfo?.planName || '',
+        quota: {
+          geminiPct: gemini?.pct ?? null,
+          geminiResetSec: gemini?.resetSec ?? null,
+          claudePct: claude?.pct ?? null,
+          claudeResetSec: claude?.resetSec ?? null,
+          credits: Number.isFinite(credits) ? credits : null,
+          lines,
+          updatedAt: Date.now()
+        }
+      };
+    }
+
+    function fmtReset(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return '尚無重置時間';
+      return new Date(sec * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function renderQuota() {
+      if (qDisposed) return;
+      const info = extractStatus();
+      const q = info?.quota;
+      const gBtn = qShadow.getElementById('q-gemini');
+      const cBtn = qShadow.getElementById('q-claude');
+      const gPct = q?.geminiPct;
+      const cPct = q?.claudePct;
+      gBtn.querySelector('strong').textContent = gPct == null ? '—' : `${gPct}%`;
+      gBtn.querySelector('i').style.width = `${gPct ?? 0}%`;
+      gBtn.title = `${info?.plan || 'Antigravity'} · ${info?.email || ''}\nGemini 剩餘：${gPct == null ? '—' : gPct + '%'}\n重置時間：${fmtReset(q?.geminiResetSec)}\n點擊開啟原生設定`;
+      cBtn.querySelector('strong').textContent = cPct == null ? '—' : `${cPct}%`;
+      cBtn.querySelector('i').style.width = `${cPct ?? 0}%`;
+      cBtn.title = `Claude 剩餘：${cPct == null ? '—' : cPct + '%'}\n重置時間：${fmtReset(q?.claudeResetSec)}\n點擊開啟原生設定`;
+      if (cPct == null && gPct != null) cBtn.hidden = true;
+      else cBtn.hidden = false;
+    }
+
+    const openSettings = () => {
+      document.querySelector('[data-testid="settings-button"]')?.click();
+    };
+    qShadow.getElementById('q-gemini').onclick = openSettings;
+    qShadow.getElementById('q-claude').onclick = openSettings;
+
+    const timer = setInterval(renderQuota, 15000);
+    const onFocusQ = () => renderQuota();
+    window.addEventListener('focus', onFocusQ);
+    renderQuota();
+    setTimeout(renderQuota, 2000);
+
+    window.__agUsageShortcuts = {
+      readLimits: () => extractStatus(),
+      dispose() {
+        qDisposed = true;
+        clearInterval(timer);
+        window.removeEventListener('focus', onFocusQ);
+        qHost.remove();
+        delete window.__agUsageShortcuts;
+      }
+    };
+  }
+  installUsageShortcuts();
+
+  const root = document.documentElement;
+  const compatibility = window.__agGlassWin10Compat === true;
+  const storageKey = 'ag-glass-preferences-v1';
+  const defaultColors = { base: '#0c1322', left: '#26b6d4', right: '#8b5cf6' };
+
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch {}
+
+  const num = (v, lo, hi, fb) => Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : fb;
+  const prefs = {
+    mode: 'zerog',
+    opacity: 86,
+    keepForeground: true,
+    backgroundOpacity: 48,
+    backgroundBlur: true,
+    imageShade: 28,
+    surfaceStrength: 46,
+    zeroGScene: zeroGScenes[0]?.id || 'obsidian-core',
+    zeroGMotion: true,
+    zeroGOpacity: 92,
+    droneCount: 16,
+    mouseGravity: true,
+    auroraScene: auroraScenes[0]?.id || 'polar-cyan',
+    auroraMotion: true,
+    auroraOpacity: 92,
+    rainDensity: 64,
+    ...saved
+  };
+  if (!['zerog', 'aurora', 'color', 'image', 'clear', 'original'].includes(prefs.mode)) prefs.mode = 'zerog';
+  if (!zeroGScenes.some(s => s.id === prefs.zeroGScene)) prefs.zeroGScene = zeroGScenes[0]?.id || 'obsidian-core';
+  if (!auroraScenes.some(s => s.id === prefs.auroraScene)) prefs.auroraScene = auroraScenes[0]?.id || 'polar-cyan';
+  prefs.opacity = num(prefs.opacity, 55, 100, 86);
+  prefs.backgroundOpacity = num(prefs.backgroundOpacity, 0, 100, 48);
+  prefs.zeroGOpacity = num(prefs.zeroGOpacity, 0, 100, 92);
+  prefs.auroraOpacity = num(prefs.auroraOpacity, 0, 100, 92);
+  prefs.droneCount = Math.round(num(prefs.droneCount, 6, 36, 16));
+  prefs.rainDensity = Math.round(num(prefs.rainDensity, 0, 120, 64));
+  prefs.imageShade = num(prefs.imageShade, 0, 65, 28);
+  prefs.surfaceStrength = num(prefs.surfaceStrength, 0, 100, 46);
+  prefs.keepForeground = prefs.keepForeground !== false;
+  prefs.backgroundBlur = prefs.backgroundBlur === true;
+  prefs.zeroGMotion = prefs.zeroGMotion !== false;
+  prefs.auroraMotion = prefs.auroraMotion !== false;
+  prefs.mouseGravity = prefs.mouseGravity !== false;
+  prefs.colors = { ...defaultColors, ...saved?.colors };
+  for (const k of Object.keys(defaultColors)) {
+    if (!/^#[0-9a-f]{6}$/i.test(prefs.colors[k])) prefs.colors[k] = defaultColors[k];
+  }
+
+  let imageURL = '';
+  let imageName = '';
+  let disposed = false;
+  let nativeSignature = '';
+  let nativeFailed = false;
+  let tokenUsage = null;
+  let scanFrame = 0;
+
+  const style = document.createElement('style');
+  style.id = 'ag-glass-style';
+  document.head.append(style);
+
+  const background = document.createElement('div');
+  background.id = 'ag-glass-background';
+  background.setAttribute('aria-hidden', 'true');
+  document.body.prepend(background);
+
+  const zeroG = createZeroG(background, zeroGScenes);
+  const aurora = createAurora(background, auroraScenes);
+
+  // On-demand PBR asset streaming (CDP Blob URLs in Antigravity, or local relative paths in Preview-Studio.html)
+  const assetURLs = new Map();
+  const pendingAssets = new Set();
+  const craftsAtlasFile = 'zerog-crafts-atlas.png';
+  const monolithsAtlasFile = 'zerog-monoliths-atlas.png';
+
+  function applyAssetToEngines(file, url) {
+    if (!url) return;
+    if (file === craftsAtlasFile) zeroG.setCraftsAtlas(url);
+    if (file === monolithsAtlasFile) zeroG.setMonolithsAtlas(url);
+    for (const s of zeroGScenes) {
+      if (s.file === file) {
+        zeroG.setBackdrop(url, s.id);
+        const preview = shadow.querySelector(`#zerog-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
+        if (preview) {
+          preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
+          preview.style.backgroundSize = 'cover';
+          preview.style.backgroundPosition = 'center';
+        }
+      }
+    }
+    for (const s of auroraScenes) {
+      if (s.backdropFile === file) {
+        aurora.setBackdrop(url, s.id);
+        const preview = shadow.querySelector(`#aurora-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
+        if (preview) {
+          preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
+          preview.style.backgroundSize = 'cover';
+          preview.style.backgroundPosition = 'center';
+        }
+      }
+    }
+  }
+
+  function requestAsset(file) {
+    if (!file || disposed) return;
+    if (assetURLs.has(file)) {
+      applyAssetToEngines(file, assetURLs.get(file));
+      return;
+    }
+    if (pendingAssets.has(file)) return;
+    if (typeof window.__agGlassLoadAsset === 'function') {
+      pendingAssets.add(file);
+      window.__agGlassLoadAsset(file);
+    } else if (window.__agGlassLocalAssetBase) {
+      const url = `${window.__agGlassLocalAssetBase}${file}`;
+      assetURLs.set(file, url);
+      applyAssetToEngines(file, url);
+    }
+  }
+
+  function receiveAsset(file, url) {
+    pendingAssets.delete(file);
+    if (disposed || !url) return;
+    assetURLs.set(file, url);
+    applyAssetToEngines(file, url);
+  }
+
+  function ensureModeAssets() {
+    if (prefs.mode === 'zerog') {
+      const cur = zeroGScenes.find(s => s.id === prefs.zeroGScene) || zeroGScenes[0];
+      requestAsset(cur?.file);
+      requestAsset(craftsAtlasFile);
+      requestAsset(monolithsAtlasFile);
+      for (const s of zeroGScenes) {
+        if (s.file && s.file !== cur?.file) requestAsset(s.file);
+      }
+    } else if (prefs.mode === 'aurora') {
+      const cur = auroraScenes.find(s => s.id === prefs.auroraScene) || auroraScenes[0];
+      requestAsset(cur?.backdropFile);
+      for (const s of auroraScenes) {
+        if (s.backdropFile && s.backdropFile !== cur?.backdropFile) requestAsset(s.backdropFile);
+      }
+    }
+  }
+
+  // Adaptive non-destructive layout glassifier so Antigravity's outer opaque wrappers
+  // reveal the live Zero-G / Aurora / DWM glass without breaking popovers or code blocks.
+  const taggedNodes = new Set();
+  function clearSurfaceTags() {
+    for (const el of taggedNodes) {
+      el.removeAttribute('data-ag-glass-layer');
+    }
+    taggedNodes.clear();
+  }
+
+  function isOpaqueBackground(bg) {
+    if (!bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') return false;
+    const m = /rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)/.exec(bg);
+    if (!m) return false;
+    const alpha = m[4] === undefined ? 1 : Number(m[4]);
+    return alpha >= 0.85;
+  }
+
+  function scanSurfaces() {
+    scanFrame = 0;
+    if (disposed || prefs.mode === 'original') {
+      clearSurfaceTags();
+      return;
+    }
+    const vw = window.innerWidth || 1200;
+    const vh = window.innerHeight || 800;
+    const candidates = document.querySelectorAll('body > div, #root, #app, main, aside, nav, header, section, [data-ag-role]');
+    for (const el of candidates) {
+      if (el.id === 'ag-glass-background' || el.id === 'ag-glass-switcher') continue;
+      if (el.closest('[role="dialog"], [role="menu"], [role="listbox"], pre')) continue;
+      const roleHint = el.getAttribute('data-ag-role');
+      if (roleHint) {
+        el.setAttribute('data-ag-glass-layer', roleHint);
+        taggedNodes.add(el);
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 160 || rect.height < 80) continue;
+      const cs = getComputedStyle(el);
+      if (!isOpaqueBackground(cs.backgroundColor)) continue;
+
+      let layer = '';
+      if (rect.width >= vw * 0.9 && rect.height >= vh * 0.88) {
+        layer = 'root';
+      } else if (rect.height <= 68 && rect.top <= 12 && rect.width >= vw * 0.5) {
+        layer = 'topbar';
+      } else if (rect.left <= 24 && rect.width <= Math.min(400, vw * 0.36) && rect.height >= vh * 0.55) {
+        layer = 'sidebar';
+      } else if (rect.width >= vw * 0.45 && rect.height >= vh * 0.55) {
+        layer = 'main';
+      }
+      if (layer) {
+        el.setAttribute('data-ag-glass-layer', layer);
+        taggedNodes.add(el);
+      }
+    }
+  }
+
+  function scheduleSurfaceScan() {
+    if (scanFrame || disposed) return;
+    scanFrame = requestAnimationFrame(scanSurfaces);
+  }
+
+  const domObserver = new MutationObserver(scheduleSurfaceScan);
+  domObserver.observe(document.body, { childList: true, subtree: true });
+
+  // IndexedDB image store
+  const dbName = 'antigravity-glass-images-v1';
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(dbName, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('files');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function loadStoredImage() {
+    try {
+      const db = await openDb();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get('backdrop');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      if (rec?.blob) {
+        if (imageURL) URL.revokeObjectURL(imageURL);
+        imageURL = URL.createObjectURL(rec.blob);
+        imageName = rec.name || '已保存的背景圖片';
+        if (prefs.mode === 'image') apply();
+        renderUi();
+      }
+    } catch {}
+  }
+  async function saveStoredImage(file) {
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put({ blob: file, name: file.name }, 'backdrop');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }
+
+  // Build Shadow DOM toolbar + Studio Panel
+  const host = document.createElement('div');
+  host.id = 'ag-glass-switcher';
+  host.style.cssText = 'position:fixed;top:7px;right:156px;z-index:2147483000;-webkit-app-region:no-drag;';
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = `<style>${panelCss}</style>
+    <div id="ag-toolbar">
+      <button id="telemetry-pill" class="pill-btn" title="Antigravity 即時 Token 與快取命中率（點擊打開工作室）">
+        <span id="pill-tokens">⚡ 0</span>
+        <span class="sep">·</span>
+        <span id="pill-cache" class="cache-tag">❄️ —</span>
+      </button>
+      <button id="toggle" class="pill-btn" aria-expanded="false" aria-haspopup="dialog" aria-controls="panel">
+        <span id="toggle-orb" aria-hidden="true"></span>佈景
+      </button>
+    </div>
+    <section id="panel" hidden role="dialog" aria-modal="false" aria-labelledby="panel-title">
+      <header class="panel-header">
+        <div>
+          <div class="eyebrow">ANTIGRAVITY GLASS STUDIO</div>
+          <h1 id="panel-title">反重力佈景工作室</h1>
+          <p class="subtitle" id="active-name">零重力晶核、極光微雨與原生磨砂玻璃。</p>
+        </div>
+        <button id="close" aria-label="關閉工作室"><span class="close-mark" aria-hidden="true"></span></button>
+      </header>
+      <div class="panel-body">
+        <div class="choices" role="group" aria-label="背景模式">
+          <button class="choice" data-mode="zerog"><span class="swatch" id="swatch-zerog"></span>反重力</button>
+          <button class="choice" data-mode="aurora"><span class="swatch" id="swatch-aurora"></span>極光雨</button>
+          <button class="choice" data-mode="color"><span class="swatch" id="swatch-color"></span>配色</button>
+          <button class="choice" data-mode="image"><span class="swatch" id="swatch-image"></span>圖片</button>
+          <button class="choice" data-mode="clear"><span class="swatch" id="swatch-clear"></span>清透</button>
+        </div>
+
+        <div id="zerog-control" class="card-box">
+          <div class="section-heading"><strong>反重力場域</strong><span>四座 3D 奇點空間</span></div>
+          <div id="zerog-gallery" class="scene-grid"></div>
+          <p class="note" id="zerog-desc"></p>
+
+          <label class="range-label" for="drone-count">PBR 失重艦隊數量<output id="drone-count-value"></output></label>
+          <input id="drone-count" type="range" min="6" max="36" step="1">
+          <div class="segmented" style="margin-top:8px">
+            <button data-drones="10">靜謐 · 10</button>
+            <button data-drones="16">巡航 · 16</button>
+            <button data-drones="30">星群 · 30</button>
+          </div>
+
+          <div class="telemetry-box">
+            <div class="telemetry-top">
+              <strong id="telemetry-total">本輪累計：0 tokens</strong>
+              <span id="telemetry-cache">快取命中：—</span>
+            </div>
+            <div class="cache-bar"><i id="cache-bar-fill"></i></div>
+            <div class="model-chips">
+              <span id="chip-neon">⚡ Neon 0</span>
+              <span id="chip-hydrogen">☀️ Hyd 0</span>
+              <span id="chip-flash">🍃 Flash 0</span>
+              <span id="chip-other">🔮 其他 0</span>
+            </div>
+          </div>
+
+          <div class="section-heading"><strong>手動投射與重力玩具</strong><span>不消耗真實額度</span></div>
+          <div class="launch-grid">
+            <button class="launch-btn" data-tier="neon"><span>⚡ Neon 晶核</span><span>6 顆</span></button>
+            <button class="launch-btn" data-tier="hydrogen"><span>☀️ Hydrogen</span><span>6 顆</span></button>
+            <button class="launch-btn" data-tier="flash"><span>🍃 Flash 光梭</span><span>6 顆</span></button>
+            <button class="launch-btn" data-toy="cache"><span>❄️ Cache 護盾</span><span>脈衝</span></button>
+            <button class="launch-btn" data-toy="pulse"><span>🌊 引力波衝擊</span><span>擴散</span></button>
+            <button class="launch-btn" data-toy="flip"><span>🔄 重力翻轉</span><span>3.6s</span></button>
+          </div>
+
+          <label style="margin-top:12px"><span>滑鼠引力場（輕推星塵與晶柱）</span><input id="mouse-gravity" type="checkbox"></label>
+          <label style="margin-top:8px"><span>動態模擬（失重巡航與搶晶核）</span><input id="zerog-motion" type="checkbox"></label>
+          <label class="range-label" for="zerog-opacity">反重力場域濃度<output id="zerog-opacity-value"></output></label>
+          <input id="zerog-opacity" type="range" min="20" max="100" step="1">
+        </div>
+
+        <div id="aurora-control" class="card-box" hidden>
+          <div class="section-heading"><strong>極光夜空</strong><span>對話輸出時會泛起神經光浪</span></div>
+          <div id="aurora-gallery" class="scene-grid"></div>
+          <p class="note" id="aurora-desc"></p>
+          <label class="range-label" for="rain-density">玻璃雨滴密度<output id="rain-density-value"></output></label>
+          <input id="rain-density" type="range" min="0" max="120" step="2">
+          <button class="action" id="aurora-pulse-btn" style="margin-top:10px">✨ 觸發一次極光神經波</button>
+          <label style="margin-top:10px"><span>動態模擬（極光與滑落雨滴）</span><input id="aurora-motion" type="checkbox"></label>
+          <label class="range-label" for="aurora-opacity">極光夜色濃度<output id="aurora-opacity-value"></output></label>
+          <input id="aurora-opacity" type="range" min="20" max="100" step="1">
+        </div>
+
+        <div id="color-control" hidden>
+          <div class="section-heading"><strong>精選玻璃配色</strong><span>點選縮圖立即套用</span></div>
+          <div id="gallery"></div>
+          <details id="palette-details">
+            <summary>微調這組配色</summary>
+            <div class="palette">
+              <label>底色<input id="color-base" type="color"></label>
+              <label>左側光暈<input id="color-left" type="color"></label>
+              <label>右側光暈<input id="color-right" type="color"></label>
+            </div>
+            <button class="action" id="reset-colors" style="margin-top:10px">重設為反重力極光</button>
+          </details>
+        </div>
+
+        <div id="image-control" class="card-box" hidden>
+          <p id="image-name" class="note" style="margin:0 0 10px">選一張喜歡的照片，保存在本機 IndexedDB。</p>
+          <button class="action" id="choose-image">選擇背景圖片…</button>
+          <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+          <label class="range-label" for="image-shade">圖片暗化遮罩<output id="image-shade-value"></output></label>
+          <input id="image-shade" type="range" min="0" max="65">
+        </div>
+
+        <div class="control">
+          <label class="range-label" style="margin-top:0" for="surface-strength">閱讀舒適度（面板厚薄）<output id="surface-strength-value"></output></label>
+          <input id="surface-strength" type="range" min="0" max="100">
+          <div class="segmented" style="margin-top:8px">
+            <button data-strength="22">通透</button>
+            <button data-strength="48">平衡</button>
+            <button data-strength="82">專注</button>
+          </div>
+        </div>
+
+        <div class="control">
+          <label><span>保持前景清晰（背景原生透明）</span><input id="keep-foreground" type="checkbox"></label>
+          <label id="blur-row" style="margin-top:8px"><span>Windows 11 原生 Acrylic 磨砂</span><input id="background-blur" type="checkbox"></label>
+          <label class="range-label" id="opacity-label" for="opacity-range"><span id="opacity-caption">背景濃度</span><output id="opacity-value"></output></label>
+          <input id="opacity-range" type="range" min="0" max="100">
+          <p class="note" id="compat-note"></p>
+        </div>
+      </div>
+
+      <footer class="panel-footer">
+        <div class="footer-actions">
+          <button id="original">還原原始外觀</button>
+          <button id="done">完成</button>
+        </div>
+        <div id="status" role="status"></div>
+      </footer>
+    </section>`;
+  document.body.append(host);
+
+  const $ = id => shadow.getElementById(id);
+  const fmtCompact = n => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n || 0));
+
+  function savePrefs() {
+    try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {}
+  }
+
+  function setStatus(msg) {
+    $('status').textContent = msg || '';
+  }
+
+  function syncNative() {
+    if (!window.__agGlassNative) return;
+    let payload;
+    if (prefs.mode === 'original') {
+      payload = { mode: 'restore', opacity: 100, blur: false };
+    } else if (prefs.keepForeground && !compatibility) {
+      const bgOp = prefs.mode === 'zerog' ? prefs.zeroGOpacity
+        : prefs.mode === 'aurora' ? prefs.auroraOpacity
+          : prefs.backgroundOpacity;
+      payload = { mode: 'background', opacity: bgOp, blur: prefs.backgroundBlur && (prefs.mode === 'clear' || bgOp < 95) };
+    } else if (!prefs.keepForeground) {
+      payload = { mode: 'set', opacity: prefs.opacity, blur: false };
+    } else {
+      payload = { mode: 'restore', opacity: 100, blur: false };
+    }
+    const sig = JSON.stringify(payload);
+    if (sig === nativeSignature && !nativeFailed) return;
+    nativeSignature = sig;
+    window.__agGlassNative(sig);
+  }
+
+  function apply() {
+    if (disposed) return;
+    savePrefs();
+    if (prefs.mode === 'original') {
+      root.removeAttribute('data-ag-glass');
+      style.textContent = '';
+      background.style.cssText = '';
+      zeroG.setActive(false, false);
+      aurora.setActive(false, false);
+      clearSurfaceTags();
+      syncNative();
+      renderUi();
+      return;
+    }
+
+    const app = appearanceFor(prefs, imageURL);
+    root.setAttribute('data-ag-glass', prefs.mode);
+    const vars = Object.entries(app.variables).map(([k, v]) => `${k}:${v};`).join('');
+    style.textContent = `html[data-ag-glass]{${vars}}\n${css}`;
+
+    const bgOpacity = prefs.mode === 'zerog'
+      ? prefs.zeroGOpacity / 100
+      : prefs.mode === 'aurora'
+        ? prefs.auroraOpacity / 100
+        : prefs.mode === 'clear'
+          ? (compatibility ? 0.85 : prefs.backgroundOpacity / 100)
+          : (prefs.keepForeground && !compatibility ? prefs.backgroundOpacity / 100 : 1);
+
+    background.style.background = app.background;
+    background.style.opacity = String(Math.max(0, Math.min(1, bgOpacity)));
+
+    zeroG.setScene(prefs.zeroGScene);
+    zeroG.setDroneCount(prefs.droneCount);
+    zeroG.setMouseGravity(prefs.mouseGravity);
+    zeroG.setActive(prefs.mode === 'zerog', prefs.zeroGMotion);
+
+    aurora.setScene(prefs.auroraScene);
+    aurora.setRainDensity(prefs.rainDensity);
+    aurora.setActive(prefs.mode === 'aurora', prefs.auroraMotion);
+
+    ensureModeAssets();
+    scheduleSurfaceScan();
+    syncNative();
+    renderUi();
+  }
+
+  function renderTelemetry() {
+    const t = tokenUsage || { totalTokens: 0, totalFreshTokens: 0, totalInput: 0, overallCacheRatio: 0, byModel: { neon: 0, hydrogen: 0, flash: 0, other: 0 }, lastModel: '' };
+    const ratio = Number.isFinite(t.overallCacheRatio) ? Math.max(0, Math.min(1, t.overallCacheRatio)) : 0;
+    const pct = t.totalInput > 0 ? Math.round(ratio * 100) : null;
+    $('pill-tokens').textContent = `⚡ ${fmtCompact(t.totalTokens)}`;
+    $('pill-cache').textContent = pct === null ? '❄️ 待命' : `❄️ ${pct}%`;
+    const freshNote = t.totalFreshTokens > 0 ? `（新增 ${fmtCompact(t.totalFreshTokens)}）` : '';
+    $('telemetry-total').textContent = `本輪：${fmtCompact(t.totalTokens)}${freshNote}`;
+    $('telemetry-cache').textContent = pct === null ? '快取命中：等待對話事件' : `快取命中：${pct}%`;
+    $('cache-bar-fill').style.width = `${pct ?? 0}%`;
+    $('chip-neon').textContent = `⚡ Neon ${fmtCompact(t.byModel?.neon || 0)}`;
+    $('chip-hydrogen').textContent = `☀️ Hyd ${fmtCompact(t.byModel?.hydrogen || 0)}`;
+    $('chip-flash').textContent = `🍃 Flash ${fmtCompact(t.byModel?.flash || 0)}`;
+    $('chip-other').textContent = `🔮 其他 ${fmtCompact(t.byModel?.other || 0)}`;
+  }
+
+  function renderUi() {
+    for (const btn of shadow.querySelectorAll('.choice')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.mode === prefs.mode));
+    }
+    const modeNames = {
+      zerog: '反重力星環 · 3D 失重晶核與光翼精靈',
+      aurora: '極光微雨觀測窗 · 磁暴光幕與滑落雨滴',
+      color: '精選玻璃配色 · 自動明暗對比計算',
+      image: imageName ? `自訂圖片 · ${imageName}` : '自訂本機背景圖片',
+      clear: '純淨清透玻璃 · 原生桌面透視',
+      original: '已還原 Antigravity 原始外觀'
+    };
+    $('active-name').textContent = modeNames[prefs.mode] || '';
+
+    $('zerog-control').hidden = prefs.mode !== 'zerog';
+    $('aurora-control').hidden = prefs.mode !== 'aurora';
+    $('color-control').hidden = prefs.mode !== 'color';
+    $('image-control').hidden = prefs.mode !== 'image';
+
+    const curZG = zeroGScenes.find(s => s.id === prefs.zeroGScene) || zeroGScenes[0];
+    $('zerog-desc').textContent = curZG?.description || '';
+    for (const b of shadow.querySelectorAll('#zerog-gallery .scene-card')) {
+      b.setAttribute('aria-pressed', String(b.dataset.scene === prefs.zeroGScene));
+    }
+    $('drone-count').value = String(prefs.droneCount);
+    $('drone-count-value').textContent = `${prefs.droneCount} 架`;
+    for (const b of shadow.querySelectorAll('[data-drones]')) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.drones) === prefs.droneCount));
+    }
+    $('mouse-gravity').checked = prefs.mouseGravity;
+    $('zerog-motion').checked = prefs.zeroGMotion;
+    $('zerog-opacity').value = String(prefs.zeroGOpacity);
+    $('zerog-opacity-value').textContent = `${prefs.zeroGOpacity}%`;
+
+    const curAU = auroraScenes.find(s => s.id === prefs.auroraScene) || auroraScenes[0];
+    $('aurora-desc').textContent = curAU?.description || '';
+    for (const b of shadow.querySelectorAll('#aurora-gallery .scene-card')) {
+      b.setAttribute('aria-pressed', String(b.dataset.scene === prefs.auroraScene));
+    }
+    $('rain-density').value = String(prefs.rainDensity);
+    $('rain-density-value').textContent = `${prefs.rainDensity} 滴`;
+    $('aurora-motion').checked = prefs.auroraMotion;
+    $('aurora-opacity').value = String(prefs.auroraOpacity);
+    $('aurora-opacity-value').textContent = `${prefs.auroraOpacity}%`;
+
+    $('color-base').value = prefs.colors.base;
+    $('color-left').value = prefs.colors.left;
+    $('color-right').value = prefs.colors.right;
+    for (const b of shadow.querySelectorAll('.preset')) {
+      const p = presets.find(x => x.id === b.dataset.preset);
+      const match = p && p.colors.base === prefs.colors.base && p.colors.left === prefs.colors.left && p.colors.right === prefs.colors.right;
+      b.setAttribute('aria-pressed', String(!!match));
+    }
+
+    $('image-name').textContent = imageName || '選一張喜歡的照片，保存在本機 IndexedDB。';
+    $('image-shade').value = String(prefs.imageShade);
+    $('image-shade-value').textContent = `${prefs.imageShade}%`;
+
+    $('surface-strength').value = String(prefs.surfaceStrength);
+    $('surface-strength-value').textContent = `${prefs.surfaceStrength}%`;
+    for (const b of shadow.querySelectorAll('[data-strength]')) {
+      b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.strength) - prefs.surfaceStrength) <= 4));
+    }
+
+    $('keep-foreground').checked = prefs.keepForeground;
+    $('background-blur').checked = prefs.backgroundBlur;
+    $('blur-row').hidden = !prefs.keepForeground || compatibility;
+    if (prefs.keepForeground) {
+      $('opacity-caption').textContent = '玻璃透視背景濃度';
+      $('opacity-range').min = '0';
+      $('opacity-range').max = '100';
+      $('opacity-range').value = String(prefs.backgroundOpacity);
+      $('opacity-value').textContent = `${prefs.backgroundOpacity}%`;
+    } else {
+      $('opacity-caption').textContent = '整窗透明度';
+      $('opacity-range').min = '55';
+      $('opacity-range').max = '100';
+      $('opacity-range').value = String(prefs.opacity);
+      $('opacity-value').textContent = `${prefs.opacity}%`;
+    }
+    $('compat-note').textContent = compatibility
+      ? '偵測到非 Windows 11 22621+，使用視窗內模擬玻璃模式。'
+      : window.__agGlassNative
+        ? '已連線本機 Windows 11 原生 DWM 磨砂引擎。'
+        : '預覽模式（連線 Antigravity 桌面時會自動啟用 Windows 11 原生 Acrylic）。';
+
+    renderTelemetry();
+  }
+
+  // Populate galleries
+  for (const s of zeroGScenes) {
+    const btn = document.createElement('button');
+    btn.className = 'scene-card';
+    btn.dataset.scene = s.id;
+    btn.innerHTML = `<span class="scene-preview" style="background:${s.preview}"></span><strong>${s.name}</strong>`;
+    btn.onclick = () => { prefs.zeroGScene = s.id; prefs.mode = 'zerog'; apply(); };
+    $('zerog-gallery').append(btn);
+  }
+  for (const s of auroraScenes) {
+    const btn = document.createElement('button');
+    btn.className = 'scene-card';
+    btn.dataset.scene = s.id;
+    btn.innerHTML = `<span class="scene-preview" style="background:${s.preview}"></span><strong>${s.name}</strong>`;
+    btn.onclick = () => { prefs.auroraScene = s.id; prefs.mode = 'aurora'; apply(); };
+    $('aurora-gallery').append(btn);
+  }
+  for (const p of presets) {
+    const app = appearanceFor({ mode: 'color', colors: p.colors, surfaceStrength: 50 });
+    const btn = document.createElement('button');
+    btn.className = 'preset';
+    btn.dataset.preset = p.id;
+    btn.style.cssText = `--preview-main:${app.variables['--ag-main']};--preview-sidebar:${app.variables['--ag-sidebar']};--preview-stroke:${app.variables['--ag-stroke']};--preview-text:${app.variables['--ag-primary']};--preview-composer:${app.variables['--ag-composer']}`;
+    btn.innerHTML = `<span class="preset-preview" style="background:${app.background}"><span class="mini-app"><span class="mini-sidebar"></span><span class="mini-content"></span></span></span><span class="preset-copy"><strong>${p.name}</strong><small>${p.family}</small></span>`;
+    btn.onclick = () => { prefs.mode = 'color'; prefs.colors = { ...p.colors }; apply(); };
+    $('gallery').append(btn);
+  }
+
+  // Event bindings
+  const setOpen = open => {
+    $('panel').hidden = !open;
+    $('toggle').setAttribute('aria-expanded', String(open));
+    if (open) {
+      // Preload scene thumbnails when studio panel opens
+      for (const s of zeroGScenes) requestAsset(s.file);
+      for (const s of auroraScenes) requestAsset(s.backdropFile);
+    }
+  };
+  $('toggle').onclick = () => setOpen($('panel').hidden);
+  $('telemetry-pill').onclick = () => { setOpen(true); };
+  $('close').onclick = () => setOpen(false);
+  $('done').onclick = () => setOpen(false);
+  $('original').onclick = () => { prefs.mode = 'original'; apply(); setStatus('已還原原始外觀；隨時可點上方「佈景」重開。'); };
+
+  for (const btn of shadow.querySelectorAll('.choice')) {
+    btn.onclick = () => { prefs.mode = btn.dataset.mode; apply(); };
+  }
+  $('drone-count').oninput = e => { prefs.droneCount = Number(e.target.value); apply(); };
+  for (const btn of shadow.querySelectorAll('[data-drones]')) {
+    btn.onclick = () => { prefs.droneCount = Number(btn.dataset.drones); apply(); };
+  }
+  $('mouse-gravity').onchange = e => { prefs.mouseGravity = e.target.checked; apply(); };
+  $('zerog-motion').onchange = e => { prefs.zeroGMotion = e.target.checked; apply(); };
+  $('zerog-opacity').oninput = e => { prefs.zeroGOpacity = Number(e.target.value); apply(); };
+
+  for (const btn of shadow.querySelectorAll('.launch-btn')) {
+    btn.onclick = () => {
+      if (prefs.mode !== 'zerog') { prefs.mode = 'zerog'; apply(); }
+      if (!prefs.zeroGMotion) { setStatus('請先開啟「動態模擬」才能投射晶核。'); return; }
+      if (btn.dataset.tier) {
+        zeroG.feedTokens(btn.dataset.tier, 6);
+        setOpen(false);
+      } else if (btn.dataset.toy === 'cache') {
+        zeroG.triggerCacheShield(0.92);
+        setOpen(false);
+      } else if (btn.dataset.toy === 'pulse') {
+        zeroG.triggerGravityPulse();
+        setOpen(false);
+      } else if (btn.dataset.toy === 'flip') {
+        zeroG.triggerGravityFlip();
+        setOpen(false);
+      }
+    };
+  }
+
+  $('rain-density').oninput = e => { prefs.rainDensity = Number(e.target.value); apply(); };
+  $('aurora-motion').onchange = e => { prefs.auroraMotion = e.target.checked; apply(); };
+  $('aurora-opacity').oninput = e => { prefs.auroraOpacity = Number(e.target.value); apply(); };
+  $('aurora-pulse-btn').onclick = () => { aurora.pulseAurora(1.2); setOpen(false); };
+
+  for (const [id, key] of [['color-base', 'base'], ['color-left', 'left'], ['color-right', 'right']]) {
+    $(id).oninput = e => { prefs.colors[key] = e.target.value; prefs.mode = 'color'; apply(); };
+  }
+  $('reset-colors').onclick = () => { prefs.colors = { ...defaultColors }; prefs.mode = 'color'; apply(); };
+
+  $('choose-image').onclick = () => $('image-file').click();
+  $('image-file').onchange = async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) { setStatus('圖片超過 12 MB 上限。'); return; }
+    if (imageURL) URL.revokeObjectURL(imageURL);
+    imageURL = URL.createObjectURL(file);
+    imageName = file.name;
+    prefs.mode = 'image';
+    await saveStoredImage(file).catch(() => {});
+    apply();
+    setStatus(`已套用圖片：${file.name}`);
+  };
+  $('image-shade').oninput = e => { prefs.imageShade = Number(e.target.value); apply(); };
+
+  $('surface-strength').oninput = e => { prefs.surfaceStrength = Number(e.target.value); apply(); };
+  for (const btn of shadow.querySelectorAll('[data-strength]')) {
+    btn.onclick = () => { prefs.surfaceStrength = Number(btn.dataset.strength); apply(); };
+  }
+  $('keep-foreground').onchange = e => { prefs.keepForeground = e.target.checked; apply(); };
+  $('background-blur').onchange = e => { prefs.backgroundBlur = e.target.checked; apply(); };
+  $('opacity-range').oninput = e => {
+    const v = Number(e.target.value);
+    if (prefs.keepForeground) prefs.backgroundOpacity = v;
+    else prefs.opacity = v;
+    apply();
+  };
+
+  const onFocus = () => { if (!disposed) window.__agGlassNativeCheck?.('check'); };
+  const onKeyDown = e => { if (e.key === 'Escape' && !$('panel').hidden) setOpen(false); };
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('keydown', onKeyDown);
+
+  window.__agGlassNativeResult = (ok, message) => {
+    nativeFailed = !ok;
+    if (message) setStatus(message);
+    else if (ok && !compatibility) setStatus('原生磨砂玻璃已就緒。');
+  };
+  window.__agGlassNativeRepaired = () => setStatus('偵測到視窗切換，已自動修復原生磨砂。');
+
+  window.__agGlassPanel = {
+    receiveAsset,
+    receiveTokenUsage(usage) {
+      if (disposed || !usage) return;
+      tokenUsage = usage;
+      renderTelemetry();
+      if (usage.events?.length) {
+        zeroG.consumeTokenUsage(usage);
+        if (prefs.mode === 'aurora') aurora.pulseAurora(Math.min(1.4, 0.5 + usage.events.length * 0.3));
+      }
+    },
+    getDiagnostics: () => ({
+      mode: prefs.mode,
+      zeroG: zeroG.getDiagnostics(),
+      aurora: aurora.getDiagnostics(),
+      taggedSurfaces: taggedNodes.size
+    }),
+    dispose(restore = false) {
+      if (disposed) return;
+      disposed = true;
+      cancelAnimationFrame(scanFrame);
+      domObserver.disconnect();
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('keydown', onKeyDown);
+      zeroG.dispose();
+      aurora.dispose();
+      clearSurfaceTags();
+      if (imageURL) URL.revokeObjectURL(imageURL);
+      host.remove();
+      background.remove();
+      style.remove();
+      window.__agUsageShortcuts?.dispose();
+      if (restore) root.removeAttribute('data-ag-glass');
+      delete window.__agGlassPanel;
+      delete window.__agGlassNativeResult;
+      delete window.__agGlassNativeRepaired;
+    }
+  };
+
+  loadStoredImage();
+  apply();
+})(
+  CSS_PLACEHOLDER,
+  APPEARANCE_PLACEHOLDER,
+  PRESETS_PLACEHOLDER,
+  PANEL_CSS_PLACEHOLDER,
+  ZEROG_PLACEHOLDER,
+  ZEROG_SCENES_PLACEHOLDER,
+  AURORA_PLACEHOLDER,
+  AURORA_SCENES_PLACEHOLDER
+);

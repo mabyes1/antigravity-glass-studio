@@ -1,0 +1,62 @@
+# Antigravity Glass Studio（反重力佈景工作室）
+
+**專為 Windows 版 Antigravity Desktop 打造的 3D PBR 反重力星環、真實光學折射極光雨、Windows 11 原生磨砂玻璃、即時額度列與 DPAPI 多帳號切換器。**
+
+[English](README.md) · [繁體中文](README.zh-TW.md)
+
+參考 [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) 架構並針對 **Antigravity Desktop** 重新設計，透過本機 loopback CDP（`--remote-debugging-port`）掛載，不修改 `Antigravity.exe` 或 `app.asar`。
+
+---
+
+## 五種佈景模式
+
+1. **反重力（Zero-G）**
+   - 4 張 16:9 3D PBR 深空聖殿底圖（黑曜奇點、極晝稜鏡、日冕浮爐、翠玉星門）。
+   - 去背 PBR 機甲星海艦隊（機甲光鰩、折翼光隼、深空水晶水母、遠景黑金反重力巨鯨艦），具波動擺尾切幀動畫與失重巡航物理。
+   - 4 種懸浮視差遺跡（裂縫黑曜石碑、星象陀螺儀、紫冰晶簇、盆景微浮島）、滑鼠引力場、引力波衝擊與重力翻轉玩具。
+2. **極光雨（Aurora Rain）**
+   - 4 張 16:9 寫實雨夜場景（北歐極夜峽灣、東京賽博散景、京都深夜竹林水庭、冰島黑沙灘黃昏）。
+   - 低解析軟畫布雙線性絲滑極光幕（零條紋色帶）＋3 層景深斜落大雨絲＋**真實光學折射玻璃水珠**（上下顛倒折射背景夜景、底部陰影、焦散亮弧、滑落珠痕與水滴融合加速）。對話輸出新 token 時極光會泛起神經光浪。
+3. **配色（Color）**：6 組預設玻璃色盤與三色微調器，自動依底色亮度切換深淺文字對比。
+4. **圖片（Image）**：本機 PNG / JPG / WebP / AVIF（上限 12 MB），保存在本機 IndexedDB，不上傳雲端。
+5. **清透（Clear）**：搭配 Windows 11 原生 DWM Acrylic / Clear 透明背景與事件驅動防黑屏修復，同時保持前景文字清晰。
+
+所有子場景都會**即時連動整套介面色調**——切換場景時，工作室面板、頂部膠囊、帳號視窗、側欄與對話氣泡會跟著染上對應色系。
+
+---
+
+## 燒掉的 Token 變晶核 ＋ 即時額度 ＋ 多帳號切換
+
+- **反重力 Token 晶核**：背景助手唯讀追蹤 `%USERPROFILE%\.gemini\antigravity\brain\<id>\.system_generated\logs\transcript.jsonl`（只傳數字與模型等級，不碰對話內容）。每消耗 40,000 總 tokens（`input + cache_read + output`，單輪有效回覆至少 1 顆）會從底部**往上浮**起對應晶核——Neon（電青紫 ⚡✨）、Hydrogen（熔金 🌟💛）、Flash（翠綠光梭 💨💚）——最多三架精靈加速搶食；單輪快取命中率 ≥ 50% 時中心會展開冰藍 **Cache Aegis 護盾環**。
+- **頂部即時額度列**：唯讀鏡像 Antigravity 介面內的 `UserStatus`，於標題列即時顯示 **Gemini / Claude 剩餘百分比**與重置時間，點擊直達原生 Settings。
+- **DPAPI 多帳號切換器**：獨立 CDP Isolated World 的 `👤 帳號` 面板，透過 Windows DPAPI（`CurrentUser`）加密保存本機 Windows 憑證管理員的 `gemini:antigravity-unified` 登入狀態於 `%LOCALAPPDATA%\Antigravity Glass\accounts\accounts.json`，支援一鍵備份、登入新帳號與安全切換重啟（失敗自動回滾）。
+
+---
+
+## 快速開始
+
+### 環境需求
+- Windows 11（Build 22621 以上支援原生 DWM Acrylic；舊版 Windows 10 自動切換視窗內模擬玻璃）
+- 官方 **Antigravity Desktop**（`%LOCALAPPDATA%\Programs\antigravity\Antigravity.exe`）
+- **Node.js 22+**（零外部 npm 套件依賴）
+
+### 1. 免重開直接試玩
+直接用瀏覽器打開 [Preview-Studio.html](Preview-Studio.html) 即可體驗全部 5 種模式與物理玩具。
+
+### 2. 正式掛載到 Antigravity 桌面版
+1. 先完整退出目前執行中的 Antigravity（包含系統匣圖示）。
+2. 點擊 **`Start-Antigravity-Glass.cmd`**（首次執行會自動呼叫 Windows 內建 `csc.exe` 編譯 `ThemeWindow.dll` 與 `NativeBackdropWatch.exe`，再以 `--remote-debugging-port=9233` 啟動 Antigravity 並開啟單一實例背景助手）。
+3. 選配：執行 **`Install-Shortcut.ps1`** 替開始功能表捷徑自動補上 CDP 參數（自動備份原捷徑，可隨時執行 **`Restore-Shortcut.ps1`** 還原）。
+4. 隨時可執行 **`Stop-Glass.cmd`** 或在面板點「還原原始外觀」完整復原。
+
+---
+
+## 測試與授權
+
+```powershell
+npm test
+npm run build:preview
+npm run build:native
+```
+
+[MIT License](LICENSE) — © 2026 mabyes1。獨立社群作品，與 Google 無隸屬關係。

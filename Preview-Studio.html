@@ -1,0 +1,2512 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Antigravity Glass Studio — 互動預覽</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 14px/1.6 "Segoe UI", "Microsoft JhengHei", sans-serif; background: #0f131a; color: #eef2f7; overflow: hidden; }
+  .shell { display: flex; height: 100%; background: #10141c; }
+  .sidebar { width: 256px; border-right: 1px solid rgba(255,255,255,.1); padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; background: #141923; }
+  .brand { font-weight: 700; letter-spacing: .6px; font-size: 13px; padding: 6px 8px; opacity: .92; display: flex; align-items: center; gap: 8px; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #8b5cf6); box-shadow: 0 0 10px #38bdf8; }
+  .nav-item { padding: 8px 10px; border-radius: 9px; font-size: 12.5px; opacity: .82; cursor: pointer; }
+  .nav-item.active { background: rgba(125,211,252,.14); border: 1px solid rgba(125,211,252,.22); opacity: 1; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #0f131a; }
+  .topbar { height: 42px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; padding: 0 18px; font-size: 12.5px; opacity: .88; }
+  .chat { flex: 1; overflow-y: auto; padding: 26px clamp(18px, 6vw, 88px); display: flex; flex-direction: column; gap: 18px; }
+  .msg { max-width: 720px; padding: 14px 18px; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); }
+  .msg.user { align-self: flex-end; background: rgba(56,189,248,.16); }
+  .msg.ai { align-self: flex-start; background: rgba(20,26,38,.52); }
+  .msg h3 { margin: 0 0 6px; font-size: 15px; }
+  .msg p { margin: 0 0 8px; }
+  .msg p:last-child { margin-bottom: 0; }
+  .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .demo-actions button { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: inherit; cursor: pointer; font-size: 12px; }
+  .demo-actions button:hover { background: rgba(125,211,252,.2); }
+  .composer-wrap { padding: 14px clamp(18px, 6vw, 88px) 22px; }
+  .composer { border-radius: 16px; border: 1px solid rgba(255,255,255,.14); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; background: rgba(18,24,36,.6); }
+  .composer span { opacity: .65; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="shell" data-ag-role="root">
+    <aside class="sidebar" data-ag-role="sidebar">
+      <div class="brand"><span class="brand-dot"></span>Antigravity Desktop</div>
+      <div class="nav-item active">✦ 反重力佈景工作室</div>
+      <div class="nav-item">⚡ 3D 失重奇點與光翼精靈</div>
+      <div class="nav-item">🌌 極光微雨觀測窗</div>
+      <div class="nav-item">❄️ 即時 Token 與快取護盾</div>
+    </aside>
+    <div class="main" data-ag-role="main">
+      <header class="topbar" data-ag-role="topbar">Antigravity Glass Studio — 本機互動預覽（點擊右上角「佈景」切換全部 5 種模式）</header>
+      <div class="chat">
+        <div class="msg user" data-ag-role="card">參考 Codex Glass Themes，幫 Antigravity 也設計一個自由炫技的佈景系統！</div>
+        <div class="msg ai" data-ag-role="card">
+          <h3>歡迎來到 Antigravity Glass Studio</h3>
+          <p>這套佈景工作室專為 Antigravity 打造：背景裡懸浮的 3D 八面體晶柱與光翼精靈會隨本機 <code>transcript.jsonl</code> 的真實用量即時反應。每消耗 8,000 tokens 就會往失重天空浮起一顆對應模型的能量晶核（Neon 電青、Hydrogen 熔金、Flash 翠光），最多三架精靈搶食；高快取命中率還會展開冰藍 Cache Aegis 護盾！</p>
+          <div class="demo-actions">
+            <button id="sim-neon">⚡ 模擬 Neon 消耗 (+24k, 88% 快取)</button>
+            <button id="sim-hyd">☀️ 模擬 Hydrogen 消耗 (+16k)</button>
+            <button id="sim-flash">🍃 模擬 Flash 消耗 (+16k)</button>
+          </div>
+        </div>
+      </div>
+      <div class="composer-wrap">
+        <div class="composer" data-ag-role="composer">
+          <span>移動滑鼠感受星塵引力場，或按右上角「佈景」開啟工作室…</span>
+          <strong>Gemini 4 Neon</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/";
+// Runs inside the Antigravity Electron renderer (or standalone preview).
+// All custom images remain in local IndexedDB; zero remote uploads.
+(function installAntigravityGlass(
+  css,
+  appearanceFor,
+  presets,
+  panelCss,
+  createZeroG,
+  zeroGScenes,
+  createAurora,
+  auroraScenes
+) {
+  window.__agGlassPanel?.dispose(false);
+  window.__agUsageShortcuts?.dispose();
+  for (const id of ['ag-glass-style', 'ag-glass-background', 'ag-glass-switcher', 'ag-usage-shortcuts']) {
+    document.getElementById(id)?.remove();
+  }
+
+  // Mirror Antigravity's own rendered UserStatus (React fiber) into a sleek topbar quota HUD.
+  function installUsageShortcuts() {
+    const qHost = document.createElement('div');
+    qHost.id = 'ag-usage-shortcuts';
+    const qShadow = qHost.attachShadow({ mode: 'open' });
+    qShadow.innerHTML = `<style>
+      :host {
+        position: fixed; top: 7px; left: 268px; z-index: 2147482900;
+        -webkit-app-region: no-drag;
+        color: var(--ag-primary, #f4f7fc);
+        font: 12px/1.2 "Segoe UI", "Microsoft JhengHei", sans-serif;
+      }
+      nav { display: flex; gap: 6px; align-items: center; }
+      button {
+        font: inherit; color: inherit; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        height: 28px; padding: 0 10px; border-radius: 999px;
+        border: 1px solid var(--ag-stroke, rgba(220,238,255,0.16));
+        background: color-mix(in srgb, var(--ag-float, #121a2a) 82%, transparent);
+        backdrop-filter: blur(18px) saturate(135%);
+        box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255,255,255,0.16)), 0 4px 14px rgba(0,0,0,0.2);
+        white-space: nowrap;
+      }
+      button:hover {
+        background: color-mix(in srgb, var(--ag-float, #121a2a) 68%, var(--ag-float-accent, #7dd3fc));
+        border-color: color-mix(in srgb, var(--ag-float-accent, #7dd3fc) 55%, transparent);
+      }
+      span { opacity: 0.78; font-size: 11.5px; }
+      strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .meter { width: 32px; height: 3.5px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; }
+      .meter i { display: block; height: 100%; width: 0%; transition: width 260ms ease; }
+      #q-gemini .meter i { background: linear-gradient(90deg, #38bdf8, #34d399); }
+      #q-claude .meter i { background: linear-gradient(90deg, #a78bfa, #f472b6); }
+      @media (max-width: 1120px) { .meter { display: none; } }
+      @media (max-width: 820px) { :host { display: none; } }
+    </style>
+    <nav aria-label="Antigravity 額度快捷列">
+      <button id="q-gemini" title="讀取 Gemini 額度中…"><span>Gemini</span><strong>—</strong><b class="meter"><i></i></b></button>
+      <button id="q-claude" title="讀取 Claude 額度中…"><span>Claude</span><strong>—</strong><b class="meter"><i></i></b></button>
+    </nav>`;
+    document.body.append(qHost);
+
+    let qDisposed = false;
+    function findUserStatus() {
+      const rootEl = document.querySelector('.agy-shell') || document.body.firstElementChild;
+      const fKey = rootEl && Object.keys(rootEl).find(k => k.startsWith('__reactFiber$'));
+      if (!fKey) return null;
+      let cur = rootEl[fKey];
+      while (cur && cur.return) cur = cur.return;
+      const visited = new Set();
+      const stack = [cur];
+      while (stack.length && visited.size < 6500) {
+        const f = stack.pop();
+        if (!f || visited.has(f)) continue;
+        visited.add(f);
+        let st = f.memoizedState, hops = 0;
+        while (st && hops++ < 22) {
+          const val = st.memoizedState;
+          if (val && typeof val === 'object' && !Array.isArray(val) && val.$typeName === 'exa.codeium_common_pb.UserStatus') {
+            return val;
+          }
+          st = st.next;
+        }
+        if (f.child) stack.push(f.child);
+        if (f.sibling) stack.push(f.sibling);
+      }
+      return null;
+    }
+
+    function extractStatus() {
+      const us = findUserStatus();
+      if (!us) return null;
+      const models = us.cascadeModelConfigData?.clientModelConfigs || [];
+      let gemini = null, claude = null;
+      const lines = [];
+      const seen = new Set();
+      for (const m of models) {
+        const label = String(m.label || '').replace(/\s*\([^)]+\)\s*$/, '');
+        const frac = m.quotaInfo?.remainingFraction;
+        const resetSec = m.quotaInfo?.resetTime?.seconds != null ? Number(m.quotaInfo.resetTime.seconds) : null;
+        const pct = Number.isFinite(frac) ? Math.round(Math.max(0, Math.min(1, frac)) * 100) : null;
+        if (label && !seen.has(label) && pct !== null) {
+          seen.add(label);
+          lines.push(`${label}: ${pct}%`);
+        }
+        if (/gemini|neon|carbon|hydrogen|orchestrator/i.test(label) && pct !== null && !gemini) {
+          gemini = { pct, resetSec };
+        }
+        if (/claude/i.test(label) && pct !== null && !claude) {
+          claude = { pct, resetSec };
+        }
+      }
+      const creditEntry = us.userTier?.availableCredits?.[0];
+      const credits = creditEntry?.creditAmount != null
+        ? Number(creditEntry.creditAmount)
+        : (us.planStatus?.availablePromptCredits != null ? Number(us.planStatus.availablePromptCredits) : null);
+      return {
+        email: typeof us.email === 'string' ? us.email : '',
+        name: typeof us.name === 'string' ? us.name : '',
+        plan: us.userTier?.name || us.planStatus?.planInfo?.planName || '',
+        quota: {
+          geminiPct: gemini?.pct ?? null,
+          geminiResetSec: gemini?.resetSec ?? null,
+          claudePct: claude?.pct ?? null,
+          claudeResetSec: claude?.resetSec ?? null,
+          credits: Number.isFinite(credits) ? credits : null,
+          lines,
+          updatedAt: Date.now()
+        }
+      };
+    }
+
+    function fmtReset(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return '尚無重置時間';
+      return new Date(sec * 1000).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    function renderQuota() {
+      if (qDisposed) return;
+      const info = extractStatus();
+      const q = info?.quota;
+      const gBtn = qShadow.getElementById('q-gemini');
+      const cBtn = qShadow.getElementById('q-claude');
+      const gPct = q?.geminiPct;
+      const cPct = q?.claudePct;
+      gBtn.querySelector('strong').textContent = gPct == null ? '—' : `${gPct}%`;
+      gBtn.querySelector('i').style.width = `${gPct ?? 0}%`;
+      gBtn.title = `${info?.plan || 'Antigravity'} · ${info?.email || ''}\nGemini 剩餘：${gPct == null ? '—' : gPct + '%'}\n重置時間：${fmtReset(q?.geminiResetSec)}\n點擊開啟原生設定`;
+      cBtn.querySelector('strong').textContent = cPct == null ? '—' : `${cPct}%`;
+      cBtn.querySelector('i').style.width = `${cPct ?? 0}%`;
+      cBtn.title = `Claude 剩餘：${cPct == null ? '—' : cPct + '%'}\n重置時間：${fmtReset(q?.claudeResetSec)}\n點擊開啟原生設定`;
+      if (cPct == null && gPct != null) cBtn.hidden = true;
+      else cBtn.hidden = false;
+    }
+
+    const openSettings = () => {
+      document.querySelector('[data-testid="settings-button"]')?.click();
+    };
+    qShadow.getElementById('q-gemini').onclick = openSettings;
+    qShadow.getElementById('q-claude').onclick = openSettings;
+
+    const timer = setInterval(renderQuota, 15000);
+    const onFocusQ = () => renderQuota();
+    window.addEventListener('focus', onFocusQ);
+    renderQuota();
+    setTimeout(renderQuota, 2000);
+
+    window.__agUsageShortcuts = {
+      readLimits: () => extractStatus(),
+      dispose() {
+        qDisposed = true;
+        clearInterval(timer);
+        window.removeEventListener('focus', onFocusQ);
+        qHost.remove();
+        delete window.__agUsageShortcuts;
+      }
+    };
+  }
+  installUsageShortcuts();
+
+  const root = document.documentElement;
+  const compatibility = window.__agGlassWin10Compat === true;
+  const storageKey = 'ag-glass-preferences-v1';
+  const defaultColors = { base: '#0c1322', left: '#26b6d4', right: '#8b5cf6' };
+
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch {}
+
+  const num = (v, lo, hi, fb) => Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : fb;
+  const prefs = {
+    mode: 'zerog',
+    opacity: 86,
+    keepForeground: true,
+    backgroundOpacity: 48,
+    backgroundBlur: true,
+    imageShade: 28,
+    surfaceStrength: 46,
+    zeroGScene: zeroGScenes[0]?.id || 'obsidian-core',
+    zeroGMotion: true,
+    zeroGOpacity: 92,
+    droneCount: 16,
+    mouseGravity: true,
+    auroraScene: auroraScenes[0]?.id || 'polar-cyan',
+    auroraMotion: true,
+    auroraOpacity: 92,
+    rainDensity: 64,
+    ...saved
+  };
+  if (!['zerog', 'aurora', 'color', 'image', 'clear', 'original'].includes(prefs.mode)) prefs.mode = 'zerog';
+  if (!zeroGScenes.some(s => s.id === prefs.zeroGScene)) prefs.zeroGScene = zeroGScenes[0]?.id || 'obsidian-core';
+  if (!auroraScenes.some(s => s.id === prefs.auroraScene)) prefs.auroraScene = auroraScenes[0]?.id || 'polar-cyan';
+  prefs.opacity = num(prefs.opacity, 55, 100, 86);
+  prefs.backgroundOpacity = num(prefs.backgroundOpacity, 0, 100, 48);
+  prefs.zeroGOpacity = num(prefs.zeroGOpacity, 0, 100, 92);
+  prefs.auroraOpacity = num(prefs.auroraOpacity, 0, 100, 92);
+  prefs.droneCount = Math.round(num(prefs.droneCount, 6, 36, 16));
+  prefs.rainDensity = Math.round(num(prefs.rainDensity, 0, 120, 64));
+  prefs.imageShade = num(prefs.imageShade, 0, 65, 28);
+  prefs.surfaceStrength = num(prefs.surfaceStrength, 0, 100, 46);
+  prefs.keepForeground = prefs.keepForeground !== false;
+  prefs.backgroundBlur = prefs.backgroundBlur === true;
+  prefs.zeroGMotion = prefs.zeroGMotion !== false;
+  prefs.auroraMotion = prefs.auroraMotion !== false;
+  prefs.mouseGravity = prefs.mouseGravity !== false;
+  prefs.colors = { ...defaultColors, ...saved?.colors };
+  for (const k of Object.keys(defaultColors)) {
+    if (!/^#[0-9a-f]{6}$/i.test(prefs.colors[k])) prefs.colors[k] = defaultColors[k];
+  }
+
+  let imageURL = '';
+  let imageName = '';
+  let disposed = false;
+  let nativeSignature = '';
+  let nativeFailed = false;
+  let tokenUsage = null;
+  let scanFrame = 0;
+
+  const style = document.createElement('style');
+  style.id = 'ag-glass-style';
+  document.head.append(style);
+
+  const background = document.createElement('div');
+  background.id = 'ag-glass-background';
+  background.setAttribute('aria-hidden', 'true');
+  document.body.prepend(background);
+
+  const zeroG = createZeroG(background, zeroGScenes);
+  const aurora = createAurora(background, auroraScenes);
+
+  // On-demand PBR asset streaming (CDP Blob URLs in Antigravity, or local relative paths in Preview-Studio.html)
+  const assetURLs = new Map();
+  const pendingAssets = new Set();
+  const craftsAtlasFile = 'zerog-crafts-atlas.png';
+  const monolithsAtlasFile = 'zerog-monoliths-atlas.png';
+
+  function applyAssetToEngines(file, url) {
+    if (!url) return;
+    if (file === craftsAtlasFile) zeroG.setCraftsAtlas(url);
+    if (file === monolithsAtlasFile) zeroG.setMonolithsAtlas(url);
+    for (const s of zeroGScenes) {
+      if (s.file === file) {
+        zeroG.setBackdrop(url, s.id);
+        const preview = shadow.querySelector(`#zerog-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
+        if (preview) {
+          preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
+          preview.style.backgroundSize = 'cover';
+          preview.style.backgroundPosition = 'center';
+        }
+      }
+    }
+    for (const s of auroraScenes) {
+      if (s.backdropFile === file) {
+        aurora.setBackdrop(url, s.id);
+        const preview = shadow.querySelector(`#aurora-gallery .scene-card[data-scene="${s.id}"] .scene-preview`);
+        if (preview) {
+          preview.style.backgroundImage = `url(${JSON.stringify(url)})`;
+          preview.style.backgroundSize = 'cover';
+          preview.style.backgroundPosition = 'center';
+        }
+      }
+    }
+  }
+
+  function requestAsset(file) {
+    if (!file || disposed) return;
+    if (assetURLs.has(file)) {
+      applyAssetToEngines(file, assetURLs.get(file));
+      return;
+    }
+    if (pendingAssets.has(file)) return;
+    if (typeof window.__agGlassLoadAsset === 'function') {
+      pendingAssets.add(file);
+      window.__agGlassLoadAsset(file);
+    } else if (window.__agGlassLocalAssetBase) {
+      const url = `${window.__agGlassLocalAssetBase}${file}`;
+      assetURLs.set(file, url);
+      applyAssetToEngines(file, url);
+    }
+  }
+
+  function receiveAsset(file, url) {
+    pendingAssets.delete(file);
+    if (disposed || !url) return;
+    assetURLs.set(file, url);
+    applyAssetToEngines(file, url);
+  }
+
+  function ensureModeAssets() {
+    if (prefs.mode === 'zerog') {
+      const cur = zeroGScenes.find(s => s.id === prefs.zeroGScene) || zeroGScenes[0];
+      requestAsset(cur?.file);
+      requestAsset(craftsAtlasFile);
+      requestAsset(monolithsAtlasFile);
+      for (const s of zeroGScenes) {
+        if (s.file && s.file !== cur?.file) requestAsset(s.file);
+      }
+    } else if (prefs.mode === 'aurora') {
+      const cur = auroraScenes.find(s => s.id === prefs.auroraScene) || auroraScenes[0];
+      requestAsset(cur?.backdropFile);
+      for (const s of auroraScenes) {
+        if (s.backdropFile && s.backdropFile !== cur?.backdropFile) requestAsset(s.backdropFile);
+      }
+    }
+  }
+
+  // Adaptive non-destructive layout glassifier so Antigravity's outer opaque wrappers
+  // reveal the live Zero-G / Aurora / DWM glass without breaking popovers or code blocks.
+  const taggedNodes = new Set();
+  function clearSurfaceTags() {
+    for (const el of taggedNodes) {
+      el.removeAttribute('data-ag-glass-layer');
+    }
+    taggedNodes.clear();
+  }
+
+  function isOpaqueBackground(bg) {
+    if (!bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') return false;
+    const m = /rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)/.exec(bg);
+    if (!m) return false;
+    const alpha = m[4] === undefined ? 1 : Number(m[4]);
+    return alpha >= 0.85;
+  }
+
+  function scanSurfaces() {
+    scanFrame = 0;
+    if (disposed || prefs.mode === 'original') {
+      clearSurfaceTags();
+      return;
+    }
+    const vw = window.innerWidth || 1200;
+    const vh = window.innerHeight || 800;
+    const candidates = document.querySelectorAll('body > div, #root, #app, main, aside, nav, header, section, [data-ag-role]');
+    for (const el of candidates) {
+      if (el.id === 'ag-glass-background' || el.id === 'ag-glass-switcher') continue;
+      if (el.closest('[role="dialog"], [role="menu"], [role="listbox"], pre')) continue;
+      const roleHint = el.getAttribute('data-ag-role');
+      if (roleHint) {
+        el.setAttribute('data-ag-glass-layer', roleHint);
+        taggedNodes.add(el);
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 160 || rect.height < 80) continue;
+      const cs = getComputedStyle(el);
+      if (!isOpaqueBackground(cs.backgroundColor)) continue;
+
+      let layer = '';
+      if (rect.width >= vw * 0.9 && rect.height >= vh * 0.88) {
+        layer = 'root';
+      } else if (rect.height <= 68 && rect.top <= 12 && rect.width >= vw * 0.5) {
+        layer = 'topbar';
+      } else if (rect.left <= 24 && rect.width <= Math.min(400, vw * 0.36) && rect.height >= vh * 0.55) {
+        layer = 'sidebar';
+      } else if (rect.width >= vw * 0.45 && rect.height >= vh * 0.55) {
+        layer = 'main';
+      }
+      if (layer) {
+        el.setAttribute('data-ag-glass-layer', layer);
+        taggedNodes.add(el);
+      }
+    }
+  }
+
+  function scheduleSurfaceScan() {
+    if (scanFrame || disposed) return;
+    scanFrame = requestAnimationFrame(scanSurfaces);
+  }
+
+  const domObserver = new MutationObserver(scheduleSurfaceScan);
+  domObserver.observe(document.body, { childList: true, subtree: true });
+
+  // IndexedDB image store
+  const dbName = 'antigravity-glass-images-v1';
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(dbName, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('files');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function loadStoredImage() {
+    try {
+      const db = await openDb();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get('backdrop');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      if (rec?.blob) {
+        if (imageURL) URL.revokeObjectURL(imageURL);
+        imageURL = URL.createObjectURL(rec.blob);
+        imageName = rec.name || '已保存的背景圖片';
+        if (prefs.mode === 'image') apply();
+        renderUi();
+      }
+    } catch {}
+  }
+  async function saveStoredImage(file) {
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put({ blob: file, name: file.name }, 'backdrop');
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }
+
+  // Build Shadow DOM toolbar + Studio Panel
+  const host = document.createElement('div');
+  host.id = 'ag-glass-switcher';
+  host.style.cssText = 'position:fixed;top:7px;right:156px;z-index:2147483000;-webkit-app-region:no-drag;';
+  const shadow = host.attachShadow({ mode: 'open' });
+  shadow.innerHTML = `<style>${panelCss}</style>
+    <div id="ag-toolbar">
+      <button id="telemetry-pill" class="pill-btn" title="Antigravity 即時 Token 與快取命中率（點擊打開工作室）">
+        <span id="pill-tokens">⚡ 0</span>
+        <span class="sep">·</span>
+        <span id="pill-cache" class="cache-tag">❄️ —</span>
+      </button>
+      <button id="toggle" class="pill-btn" aria-expanded="false" aria-haspopup="dialog" aria-controls="panel">
+        <span id="toggle-orb" aria-hidden="true"></span>佈景
+      </button>
+    </div>
+    <section id="panel" hidden role="dialog" aria-modal="false" aria-labelledby="panel-title">
+      <header class="panel-header">
+        <div>
+          <div class="eyebrow">ANTIGRAVITY GLASS STUDIO</div>
+          <h1 id="panel-title">反重力佈景工作室</h1>
+          <p class="subtitle" id="active-name">零重力晶核、極光微雨與原生磨砂玻璃。</p>
+        </div>
+        <button id="close" aria-label="關閉工作室"><span class="close-mark" aria-hidden="true"></span></button>
+      </header>
+      <div class="panel-body">
+        <div class="choices" role="group" aria-label="背景模式">
+          <button class="choice" data-mode="zerog"><span class="swatch" id="swatch-zerog"></span>反重力</button>
+          <button class="choice" data-mode="aurora"><span class="swatch" id="swatch-aurora"></span>極光雨</button>
+          <button class="choice" data-mode="color"><span class="swatch" id="swatch-color"></span>配色</button>
+          <button class="choice" data-mode="image"><span class="swatch" id="swatch-image"></span>圖片</button>
+          <button class="choice" data-mode="clear"><span class="swatch" id="swatch-clear"></span>清透</button>
+        </div>
+
+        <div id="zerog-control" class="card-box">
+          <div class="section-heading"><strong>反重力場域</strong><span>四座 3D 奇點空間</span></div>
+          <div id="zerog-gallery" class="scene-grid"></div>
+          <p class="note" id="zerog-desc"></p>
+
+          <label class="range-label" for="drone-count">PBR 失重艦隊數量<output id="drone-count-value"></output></label>
+          <input id="drone-count" type="range" min="6" max="36" step="1">
+          <div class="segmented" style="margin-top:8px">
+            <button data-drones="10">靜謐 · 10</button>
+            <button data-drones="16">巡航 · 16</button>
+            <button data-drones="30">星群 · 30</button>
+          </div>
+
+          <div class="telemetry-box">
+            <div class="telemetry-top">
+              <strong id="telemetry-total">本輪累計：0 tokens</strong>
+              <span id="telemetry-cache">快取命中：—</span>
+            </div>
+            <div class="cache-bar"><i id="cache-bar-fill"></i></div>
+            <div class="model-chips">
+              <span id="chip-neon">⚡ Neon 0</span>
+              <span id="chip-hydrogen">☀️ Hyd 0</span>
+              <span id="chip-flash">🍃 Flash 0</span>
+              <span id="chip-other">🔮 其他 0</span>
+            </div>
+          </div>
+
+          <div class="section-heading"><strong>手動投射與重力玩具</strong><span>不消耗真實額度</span></div>
+          <div class="launch-grid">
+            <button class="launch-btn" data-tier="neon"><span>⚡ Neon 晶核</span><span>6 顆</span></button>
+            <button class="launch-btn" data-tier="hydrogen"><span>☀️ Hydrogen</span><span>6 顆</span></button>
+            <button class="launch-btn" data-tier="flash"><span>🍃 Flash 光梭</span><span>6 顆</span></button>
+            <button class="launch-btn" data-toy="cache"><span>❄️ Cache 護盾</span><span>脈衝</span></button>
+            <button class="launch-btn" data-toy="pulse"><span>🌊 引力波衝擊</span><span>擴散</span></button>
+            <button class="launch-btn" data-toy="flip"><span>🔄 重力翻轉</span><span>3.6s</span></button>
+          </div>
+
+          <label style="margin-top:12px"><span>滑鼠引力場（輕推星塵與晶柱）</span><input id="mouse-gravity" type="checkbox"></label>
+          <label style="margin-top:8px"><span>動態模擬（失重巡航與搶晶核）</span><input id="zerog-motion" type="checkbox"></label>
+          <label class="range-label" for="zerog-opacity">反重力場域濃度<output id="zerog-opacity-value"></output></label>
+          <input id="zerog-opacity" type="range" min="20" max="100" step="1">
+        </div>
+
+        <div id="aurora-control" class="card-box" hidden>
+          <div class="section-heading"><strong>極光夜空</strong><span>對話輸出時會泛起神經光浪</span></div>
+          <div id="aurora-gallery" class="scene-grid"></div>
+          <p class="note" id="aurora-desc"></p>
+          <label class="range-label" for="rain-density">玻璃雨滴密度<output id="rain-density-value"></output></label>
+          <input id="rain-density" type="range" min="0" max="120" step="2">
+          <button class="action" id="aurora-pulse-btn" style="margin-top:10px">✨ 觸發一次極光神經波</button>
+          <label style="margin-top:10px"><span>動態模擬（極光與滑落雨滴）</span><input id="aurora-motion" type="checkbox"></label>
+          <label class="range-label" for="aurora-opacity">極光夜色濃度<output id="aurora-opacity-value"></output></label>
+          <input id="aurora-opacity" type="range" min="20" max="100" step="1">
+        </div>
+
+        <div id="color-control" hidden>
+          <div class="section-heading"><strong>精選玻璃配色</strong><span>點選縮圖立即套用</span></div>
+          <div id="gallery"></div>
+          <details id="palette-details">
+            <summary>微調這組配色</summary>
+            <div class="palette">
+              <label>底色<input id="color-base" type="color"></label>
+              <label>左側光暈<input id="color-left" type="color"></label>
+              <label>右側光暈<input id="color-right" type="color"></label>
+            </div>
+            <button class="action" id="reset-colors" style="margin-top:10px">重設為反重力極光</button>
+          </details>
+        </div>
+
+        <div id="image-control" class="card-box" hidden>
+          <p id="image-name" class="note" style="margin:0 0 10px">選一張喜歡的照片，保存在本機 IndexedDB。</p>
+          <button class="action" id="choose-image">選擇背景圖片…</button>
+          <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif" hidden>
+          <label class="range-label" for="image-shade">圖片暗化遮罩<output id="image-shade-value"></output></label>
+          <input id="image-shade" type="range" min="0" max="65">
+        </div>
+
+        <div class="control">
+          <label class="range-label" style="margin-top:0" for="surface-strength">閱讀舒適度（面板厚薄）<output id="surface-strength-value"></output></label>
+          <input id="surface-strength" type="range" min="0" max="100">
+          <div class="segmented" style="margin-top:8px">
+            <button data-strength="22">通透</button>
+            <button data-strength="48">平衡</button>
+            <button data-strength="82">專注</button>
+          </div>
+        </div>
+
+        <div class="control">
+          <label><span>保持前景清晰（背景原生透明）</span><input id="keep-foreground" type="checkbox"></label>
+          <label id="blur-row" style="margin-top:8px"><span>Windows 11 原生 Acrylic 磨砂</span><input id="background-blur" type="checkbox"></label>
+          <label class="range-label" id="opacity-label" for="opacity-range"><span id="opacity-caption">背景濃度</span><output id="opacity-value"></output></label>
+          <input id="opacity-range" type="range" min="0" max="100">
+          <p class="note" id="compat-note"></p>
+        </div>
+      </div>
+
+      <footer class="panel-footer">
+        <div class="footer-actions">
+          <button id="original">還原原始外觀</button>
+          <button id="done">完成</button>
+        </div>
+        <div id="status" role="status"></div>
+      </footer>
+    </section>`;
+  document.body.append(host);
+
+  const $ = id => shadow.getElementById(id);
+  const fmtCompact = n => n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(Math.round(n || 0));
+
+  function savePrefs() {
+    try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {}
+  }
+
+  function setStatus(msg) {
+    $('status').textContent = msg || '';
+  }
+
+  function syncNative() {
+    if (!window.__agGlassNative) return;
+    let payload;
+    if (prefs.mode === 'original') {
+      payload = { mode: 'restore', opacity: 100, blur: false };
+    } else if (prefs.keepForeground && !compatibility) {
+      const bgOp = prefs.mode === 'zerog' ? prefs.zeroGOpacity
+        : prefs.mode === 'aurora' ? prefs.auroraOpacity
+          : prefs.backgroundOpacity;
+      payload = { mode: 'background', opacity: bgOp, blur: prefs.backgroundBlur && (prefs.mode === 'clear' || bgOp < 95) };
+    } else if (!prefs.keepForeground) {
+      payload = { mode: 'set', opacity: prefs.opacity, blur: false };
+    } else {
+      payload = { mode: 'restore', opacity: 100, blur: false };
+    }
+    const sig = JSON.stringify(payload);
+    if (sig === nativeSignature && !nativeFailed) return;
+    nativeSignature = sig;
+    window.__agGlassNative(sig);
+  }
+
+  function apply() {
+    if (disposed) return;
+    savePrefs();
+    if (prefs.mode === 'original') {
+      root.removeAttribute('data-ag-glass');
+      style.textContent = '';
+      background.style.cssText = '';
+      zeroG.setActive(false, false);
+      aurora.setActive(false, false);
+      clearSurfaceTags();
+      syncNative();
+      renderUi();
+      return;
+    }
+
+    const app = appearanceFor(prefs, imageURL);
+    root.setAttribute('data-ag-glass', prefs.mode);
+    const vars = Object.entries(app.variables).map(([k, v]) => `${k}:${v};`).join('');
+    style.textContent = `html[data-ag-glass]{${vars}}\n${css}`;
+
+    const bgOpacity = prefs.mode === 'zerog'
+      ? prefs.zeroGOpacity / 100
+      : prefs.mode === 'aurora'
+        ? prefs.auroraOpacity / 100
+        : prefs.mode === 'clear'
+          ? (compatibility ? 0.85 : prefs.backgroundOpacity / 100)
+          : (prefs.keepForeground && !compatibility ? prefs.backgroundOpacity / 100 : 1);
+
+    background.style.background = app.background;
+    background.style.opacity = String(Math.max(0, Math.min(1, bgOpacity)));
+
+    zeroG.setScene(prefs.zeroGScene);
+    zeroG.setDroneCount(prefs.droneCount);
+    zeroG.setMouseGravity(prefs.mouseGravity);
+    zeroG.setActive(prefs.mode === 'zerog', prefs.zeroGMotion);
+
+    aurora.setScene(prefs.auroraScene);
+    aurora.setRainDensity(prefs.rainDensity);
+    aurora.setActive(prefs.mode === 'aurora', prefs.auroraMotion);
+
+    ensureModeAssets();
+    scheduleSurfaceScan();
+    syncNative();
+    renderUi();
+  }
+
+  function renderTelemetry() {
+    const t = tokenUsage || { totalTokens: 0, totalFreshTokens: 0, totalInput: 0, overallCacheRatio: 0, byModel: { neon: 0, hydrogen: 0, flash: 0, other: 0 }, lastModel: '' };
+    const ratio = Number.isFinite(t.overallCacheRatio) ? Math.max(0, Math.min(1, t.overallCacheRatio)) : 0;
+    const pct = t.totalInput > 0 ? Math.round(ratio * 100) : null;
+    $('pill-tokens').textContent = `⚡ ${fmtCompact(t.totalTokens)}`;
+    $('pill-cache').textContent = pct === null ? '❄️ 待命' : `❄️ ${pct}%`;
+    const freshNote = t.totalFreshTokens > 0 ? `（新增 ${fmtCompact(t.totalFreshTokens)}）` : '';
+    $('telemetry-total').textContent = `本輪：${fmtCompact(t.totalTokens)}${freshNote}`;
+    $('telemetry-cache').textContent = pct === null ? '快取命中：等待對話事件' : `快取命中：${pct}%`;
+    $('cache-bar-fill').style.width = `${pct ?? 0}%`;
+    $('chip-neon').textContent = `⚡ Neon ${fmtCompact(t.byModel?.neon || 0)}`;
+    $('chip-hydrogen').textContent = `☀️ Hyd ${fmtCompact(t.byModel?.hydrogen || 0)}`;
+    $('chip-flash').textContent = `🍃 Flash ${fmtCompact(t.byModel?.flash || 0)}`;
+    $('chip-other').textContent = `🔮 其他 ${fmtCompact(t.byModel?.other || 0)}`;
+  }
+
+  function renderUi() {
+    for (const btn of shadow.querySelectorAll('.choice')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.mode === prefs.mode));
+    }
+    const modeNames = {
+      zerog: '反重力星環 · 3D 失重晶核與光翼精靈',
+      aurora: '極光微雨觀測窗 · 磁暴光幕與滑落雨滴',
+      color: '精選玻璃配色 · 自動明暗對比計算',
+      image: imageName ? `自訂圖片 · ${imageName}` : '自訂本機背景圖片',
+      clear: '純淨清透玻璃 · 原生桌面透視',
+      original: '已還原 Antigravity 原始外觀'
+    };
+    $('active-name').textContent = modeNames[prefs.mode] || '';
+
+    $('zerog-control').hidden = prefs.mode !== 'zerog';
+    $('aurora-control').hidden = prefs.mode !== 'aurora';
+    $('color-control').hidden = prefs.mode !== 'color';
+    $('image-control').hidden = prefs.mode !== 'image';
+
+    const curZG = zeroGScenes.find(s => s.id === prefs.zeroGScene) || zeroGScenes[0];
+    $('zerog-desc').textContent = curZG?.description || '';
+    for (const b of shadow.querySelectorAll('#zerog-gallery .scene-card')) {
+      b.setAttribute('aria-pressed', String(b.dataset.scene === prefs.zeroGScene));
+    }
+    $('drone-count').value = String(prefs.droneCount);
+    $('drone-count-value').textContent = `${prefs.droneCount} 架`;
+    for (const b of shadow.querySelectorAll('[data-drones]')) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.drones) === prefs.droneCount));
+    }
+    $('mouse-gravity').checked = prefs.mouseGravity;
+    $('zerog-motion').checked = prefs.zeroGMotion;
+    $('zerog-opacity').value = String(prefs.zeroGOpacity);
+    $('zerog-opacity-value').textContent = `${prefs.zeroGOpacity}%`;
+
+    const curAU = auroraScenes.find(s => s.id === prefs.auroraScene) || auroraScenes[0];
+    $('aurora-desc').textContent = curAU?.description || '';
+    for (const b of shadow.querySelectorAll('#aurora-gallery .scene-card')) {
+      b.setAttribute('aria-pressed', String(b.dataset.scene === prefs.auroraScene));
+    }
+    $('rain-density').value = String(prefs.rainDensity);
+    $('rain-density-value').textContent = `${prefs.rainDensity} 滴`;
+    $('aurora-motion').checked = prefs.auroraMotion;
+    $('aurora-opacity').value = String(prefs.auroraOpacity);
+    $('aurora-opacity-value').textContent = `${prefs.auroraOpacity}%`;
+
+    $('color-base').value = prefs.colors.base;
+    $('color-left').value = prefs.colors.left;
+    $('color-right').value = prefs.colors.right;
+    for (const b of shadow.querySelectorAll('.preset')) {
+      const p = presets.find(x => x.id === b.dataset.preset);
+      const match = p && p.colors.base === prefs.colors.base && p.colors.left === prefs.colors.left && p.colors.right === prefs.colors.right;
+      b.setAttribute('aria-pressed', String(!!match));
+    }
+
+    $('image-name').textContent = imageName || '選一張喜歡的照片，保存在本機 IndexedDB。';
+    $('image-shade').value = String(prefs.imageShade);
+    $('image-shade-value').textContent = `${prefs.imageShade}%`;
+
+    $('surface-strength').value = String(prefs.surfaceStrength);
+    $('surface-strength-value').textContent = `${prefs.surfaceStrength}%`;
+    for (const b of shadow.querySelectorAll('[data-strength]')) {
+      b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.strength) - prefs.surfaceStrength) <= 4));
+    }
+
+    $('keep-foreground').checked = prefs.keepForeground;
+    $('background-blur').checked = prefs.backgroundBlur;
+    $('blur-row').hidden = !prefs.keepForeground || compatibility;
+    if (prefs.keepForeground) {
+      $('opacity-caption').textContent = '玻璃透視背景濃度';
+      $('opacity-range').min = '0';
+      $('opacity-range').max = '100';
+      $('opacity-range').value = String(prefs.backgroundOpacity);
+      $('opacity-value').textContent = `${prefs.backgroundOpacity}%`;
+    } else {
+      $('opacity-caption').textContent = '整窗透明度';
+      $('opacity-range').min = '55';
+      $('opacity-range').max = '100';
+      $('opacity-range').value = String(prefs.opacity);
+      $('opacity-value').textContent = `${prefs.opacity}%`;
+    }
+    $('compat-note').textContent = compatibility
+      ? '偵測到非 Windows 11 22621+，使用視窗內模擬玻璃模式。'
+      : window.__agGlassNative
+        ? '已連線本機 Windows 11 原生 DWM 磨砂引擎。'
+        : '預覽模式（連線 Antigravity 桌面時會自動啟用 Windows 11 原生 Acrylic）。';
+
+    renderTelemetry();
+  }
+
+  // Populate galleries
+  for (const s of zeroGScenes) {
+    const btn = document.createElement('button');
+    btn.className = 'scene-card';
+    btn.dataset.scene = s.id;
+    btn.innerHTML = `<span class="scene-preview" style="background:${s.preview}"></span><strong>${s.name}</strong>`;
+    btn.onclick = () => { prefs.zeroGScene = s.id; prefs.mode = 'zerog'; apply(); };
+    $('zerog-gallery').append(btn);
+  }
+  for (const s of auroraScenes) {
+    const btn = document.createElement('button');
+    btn.className = 'scene-card';
+    btn.dataset.scene = s.id;
+    btn.innerHTML = `<span class="scene-preview" style="background:${s.preview}"></span><strong>${s.name}</strong>`;
+    btn.onclick = () => { prefs.auroraScene = s.id; prefs.mode = 'aurora'; apply(); };
+    $('aurora-gallery').append(btn);
+  }
+  for (const p of presets) {
+    const app = appearanceFor({ mode: 'color', colors: p.colors, surfaceStrength: 50 });
+    const btn = document.createElement('button');
+    btn.className = 'preset';
+    btn.dataset.preset = p.id;
+    btn.style.cssText = `--preview-main:${app.variables['--ag-main']};--preview-sidebar:${app.variables['--ag-sidebar']};--preview-stroke:${app.variables['--ag-stroke']};--preview-text:${app.variables['--ag-primary']};--preview-composer:${app.variables['--ag-composer']}`;
+    btn.innerHTML = `<span class="preset-preview" style="background:${app.background}"><span class="mini-app"><span class="mini-sidebar"></span><span class="mini-content"></span></span></span><span class="preset-copy"><strong>${p.name}</strong><small>${p.family}</small></span>`;
+    btn.onclick = () => { prefs.mode = 'color'; prefs.colors = { ...p.colors }; apply(); };
+    $('gallery').append(btn);
+  }
+
+  // Event bindings
+  const setOpen = open => {
+    $('panel').hidden = !open;
+    $('toggle').setAttribute('aria-expanded', String(open));
+    if (open) {
+      // Preload scene thumbnails when studio panel opens
+      for (const s of zeroGScenes) requestAsset(s.file);
+      for (const s of auroraScenes) requestAsset(s.backdropFile);
+    }
+  };
+  $('toggle').onclick = () => setOpen($('panel').hidden);
+  $('telemetry-pill').onclick = () => { setOpen(true); };
+  $('close').onclick = () => setOpen(false);
+  $('done').onclick = () => setOpen(false);
+  $('original').onclick = () => { prefs.mode = 'original'; apply(); setStatus('已還原原始外觀；隨時可點上方「佈景」重開。'); };
+
+  for (const btn of shadow.querySelectorAll('.choice')) {
+    btn.onclick = () => { prefs.mode = btn.dataset.mode; apply(); };
+  }
+  $('drone-count').oninput = e => { prefs.droneCount = Number(e.target.value); apply(); };
+  for (const btn of shadow.querySelectorAll('[data-drones]')) {
+    btn.onclick = () => { prefs.droneCount = Number(btn.dataset.drones); apply(); };
+  }
+  $('mouse-gravity').onchange = e => { prefs.mouseGravity = e.target.checked; apply(); };
+  $('zerog-motion').onchange = e => { prefs.zeroGMotion = e.target.checked; apply(); };
+  $('zerog-opacity').oninput = e => { prefs.zeroGOpacity = Number(e.target.value); apply(); };
+
+  for (const btn of shadow.querySelectorAll('.launch-btn')) {
+    btn.onclick = () => {
+      if (prefs.mode !== 'zerog') { prefs.mode = 'zerog'; apply(); }
+      if (!prefs.zeroGMotion) { setStatus('請先開啟「動態模擬」才能投射晶核。'); return; }
+      if (btn.dataset.tier) {
+        zeroG.feedTokens(btn.dataset.tier, 6);
+        setOpen(false);
+      } else if (btn.dataset.toy === 'cache') {
+        zeroG.triggerCacheShield(0.92);
+        setOpen(false);
+      } else if (btn.dataset.toy === 'pulse') {
+        zeroG.triggerGravityPulse();
+        setOpen(false);
+      } else if (btn.dataset.toy === 'flip') {
+        zeroG.triggerGravityFlip();
+        setOpen(false);
+      }
+    };
+  }
+
+  $('rain-density').oninput = e => { prefs.rainDensity = Number(e.target.value); apply(); };
+  $('aurora-motion').onchange = e => { prefs.auroraMotion = e.target.checked; apply(); };
+  $('aurora-opacity').oninput = e => { prefs.auroraOpacity = Number(e.target.value); apply(); };
+  $('aurora-pulse-btn').onclick = () => { aurora.pulseAurora(1.2); setOpen(false); };
+
+  for (const [id, key] of [['color-base', 'base'], ['color-left', 'left'], ['color-right', 'right']]) {
+    $(id).oninput = e => { prefs.colors[key] = e.target.value; prefs.mode = 'color'; apply(); };
+  }
+  $('reset-colors').onclick = () => { prefs.colors = { ...defaultColors }; prefs.mode = 'color'; apply(); };
+
+  $('choose-image').onclick = () => $('image-file').click();
+  $('image-file').onchange = async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) { setStatus('圖片超過 12 MB 上限。'); return; }
+    if (imageURL) URL.revokeObjectURL(imageURL);
+    imageURL = URL.createObjectURL(file);
+    imageName = file.name;
+    prefs.mode = 'image';
+    await saveStoredImage(file).catch(() => {});
+    apply();
+    setStatus(`已套用圖片：${file.name}`);
+  };
+  $('image-shade').oninput = e => { prefs.imageShade = Number(e.target.value); apply(); };
+
+  $('surface-strength').oninput = e => { prefs.surfaceStrength = Number(e.target.value); apply(); };
+  for (const btn of shadow.querySelectorAll('[data-strength]')) {
+    btn.onclick = () => { prefs.surfaceStrength = Number(btn.dataset.strength); apply(); };
+  }
+  $('keep-foreground').onchange = e => { prefs.keepForeground = e.target.checked; apply(); };
+  $('background-blur').onchange = e => { prefs.backgroundBlur = e.target.checked; apply(); };
+  $('opacity-range').oninput = e => {
+    const v = Number(e.target.value);
+    if (prefs.keepForeground) prefs.backgroundOpacity = v;
+    else prefs.opacity = v;
+    apply();
+  };
+
+  const onFocus = () => { if (!disposed) window.__agGlassNativeCheck?.('check'); };
+  const onKeyDown = e => { if (e.key === 'Escape' && !$('panel').hidden) setOpen(false); };
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('keydown', onKeyDown);
+
+  window.__agGlassNativeResult = (ok, message) => {
+    nativeFailed = !ok;
+    if (message) setStatus(message);
+    else if (ok && !compatibility) setStatus('原生磨砂玻璃已就緒。');
+  };
+  window.__agGlassNativeRepaired = () => setStatus('偵測到視窗切換，已自動修復原生磨砂。');
+
+  window.__agGlassPanel = {
+    receiveAsset,
+    receiveTokenUsage(usage) {
+      if (disposed || !usage) return;
+      tokenUsage = usage;
+      renderTelemetry();
+      if (usage.events?.length) {
+        zeroG.consumeTokenUsage(usage);
+        if (prefs.mode === 'aurora') aurora.pulseAurora(Math.min(1.4, 0.5 + usage.events.length * 0.3));
+      }
+    },
+    getDiagnostics: () => ({
+      mode: prefs.mode,
+      zeroG: zeroG.getDiagnostics(),
+      aurora: aurora.getDiagnostics(),
+      taggedSurfaces: taggedNodes.size
+    }),
+    dispose(restore = false) {
+      if (disposed) return;
+      disposed = true;
+      cancelAnimationFrame(scanFrame);
+      domObserver.disconnect();
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('keydown', onKeyDown);
+      zeroG.dispose();
+      aurora.dispose();
+      clearSurfaceTags();
+      if (imageURL) URL.revokeObjectURL(imageURL);
+      host.remove();
+      background.remove();
+      style.remove();
+      window.__agUsageShortcuts?.dispose();
+      if (restore) root.removeAttribute('data-ag-glass');
+      delete window.__agGlassPanel;
+      delete window.__agGlassNativeResult;
+      delete window.__agGlassNativeRepaired;
+    }
+  };
+
+  loadStoredImage();
+  apply();
+})(
+  "/* Scoped exclusively to html[data-ag-glass]. Cleanly removable on restore. */\nhtml[data-ag-glass] {\n  color-scheme: var(--ag-scheme) !important;\n  background: transparent !important;\n  --ag-frost-film: linear-gradient(150deg, light-dark(#ffffff64, #dcf4ff14), transparent 86%);\n  --ag-frost-card: color-mix(in srgb, var(--ag-menu) 62%, var(--ag-card));\n  --ag-frost-composer: color-mix(in srgb, var(--ag-menu) 58%, var(--ag-composer));\n  --ag-frost-float: color-mix(in srgb, var(--ag-menu) 86%, var(--ag-float-card));\n  --ag-frost-control: color-mix(in srgb, var(--ag-menu) 74%, var(--ag-hover));\n  --ag-frost-hover: color-mix(in srgb, var(--ag-frost-control) 88%, var(--ag-primary));\n  --ag-frost-selected: color-mix(in srgb, var(--ag-frost-control) 80%, var(--ag-focus));\n  --ag-frost-border: light-dark(#1a283c28, #d8eeff28);\n  --ag-frost-selected-border: color-mix(in srgb, var(--ag-focus) 68%, transparent);\n  --ag-frost-card-shadow: inset 0 0 0 1px var(--ag-frost-border), 0 6px 20px var(--ag-shadow);\n  --ag-frost-blur: blur(18px) saturate(118%);\n\n  /* Real Antigravity Desktop CSS custom properties */\n  --background: transparent !important;\n  --content: transparent !important;\n  --shell: transparent !important;\n  --shell-canvas: transparent !important;\n  --sidebar: var(--ag-sidebar) !important;\n  --color-sidebar: var(--ag-sidebar) !important;\n  --sidebar-background: var(--ag-sidebar) !important;\n  --card: var(--ag-card) !important;\n  --card-border: var(--ag-stroke) !important;\n  --border: var(--ag-stroke) !important;\n  --color-border: var(--ag-stroke) !important;\n  --glass: var(--ag-card) !important;\n  --glass-border: var(--ag-stroke) !important;\n  --glass-highlight: var(--ag-gleam) !important;\n  --popover: var(--ag-menu) !important;\n  --onyx-frame: var(--ag-soft) !important;\n  --onyx-well: var(--ag-card) !important;\n  --onyx-raised: var(--ag-composer) !important;\n  --onyx-selected: var(--ag-selected) !important;\n  --foreground: var(--ag-primary) !important;\n  --color-foreground: var(--ag-primary) !important;\n  --secondary-foreground: var(--ag-secondary) !important;\n  --muted-foreground: var(--ag-muted) !important;\n  --color-muted-foreground: var(--ag-muted) !important;\n  --link: var(--ag-link) !important;\n  --success: var(--ag-success) !important;\n  --warning: var(--ag-warning) !important;\n  --error: var(--ag-danger) !important;\n\n  /* Additional VS Code / Tailwind fallbacks */\n  --color-background: transparent !important;\n  --color-surface: transparent !important;\n  --color-surface-primary: transparent !important;\n  --color-surface-secondary: var(--ag-soft) !important;\n  --color-surface-card: var(--ag-card) !important;\n  --color-surface-elevated: var(--ag-menu) !important;\n  --vscode-editor-background: transparent !important;\n  --vscode-sideBar-background: var(--ag-sidebar) !important;\n  --vscode-panel-background: var(--ag-main) !important;\n}\n\nhtml[data-ag-glass] body {\n  background: transparent !important;\n  background-color: transparent !important;\n  color: var(--ag-primary) !important;\n  text-shadow: var(--ag-text-shadow);\n  isolation: isolate;\n}\n\nhtml[data-ag-glass] #ag-glass-background {\n  position: fixed;\n  inset: 0;\n  z-index: -1;\n  pointer-events: none;\n  overflow: hidden;\n}\n\n/* Real Antigravity outer layout surfaces */\nhtml[data-ag-glass] .agy-shell,\nhtml[data-ag-glass] .agy-inset-shell {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\nhtml[data-ag-glass] [role='navigation'].bg-sidebar {\n  background: var(--ag-sidebar) !important;\n  background-color: var(--ag-sidebar) !important;\n  border-right: 1px solid var(--ag-stroke) !important;\n}\n\n/* Avoid double-painting sticky sidebar section rows */\nhtml[data-ag-glass] [data-sidebar-section-drop-id].bg-sidebar {\n  background: transparent !important;\n  background-color: transparent !important;\n}\n\nhtml[data-ag-glass] [data-main-content-body='true'] {\n  background: var(--ag-main) !important;\n  background-color: var(--ag-main) !important;\n}\n\nhtml[data-ag-glass] [data-side-panel-body='true'] {\n  background: color-mix(in srgb, var(--ag-main) 88%, var(--ag-card)) !important;\n  border-left: 1px solid var(--ag-stroke) !important;\n}\n\nhtml[data-ag-glass] [data-testid='tab-file-tree-sidebar'] {\n  background: var(--ag-sidebar) !important;\n}\n\n/* User message bubble */\nhtml[data-ag-glass] .agy-user-bubble,\nhtml[data-ag-glass] [data-testid='user-message-bubble'] {\n  background: var(--ag-bubble) !important;\n  box-shadow: inset 0 0 0 1px var(--ag-stroke), inset 0 1px 0 var(--ag-gleam) !important;\n  backdrop-filter: blur(12px) !important;\n}\n\n/* Composer input box */\nhtml[data-ag-glass] .surface-composer {\n  background: transparent !important;\n  box-shadow: var(--ag-frost-card-shadow) !important;\n}\n\nhtml[data-ag-glass] .surface-composer:focus-within {\n  box-shadow: inset 0 0 0 1px var(--ag-frost-selected-border), var(--ag-frost-card-shadow) !important;\n}\n\nhtml[data-ag-glass] .surface-composer-card {\n  background: var(--ag-frost-film), var(--ag-frost-composer) !important;\n  backdrop-filter: var(--ag-frost-blur) !important;\n}\n\n/* Adaptive fallback surface tags (used in preview & unknown panels) */\nhtml[data-ag-glass] [data-ag-glass-layer='root'] {\n  background: transparent !important;\n  background-color: transparent !important;\n}\nhtml[data-ag-glass] [data-ag-glass-layer='main'] {\n  background: var(--ag-main) !important;\n  background-color: var(--ag-main) !important;\n}\nhtml[data-ag-glass] [data-ag-glass-layer='sidebar'] {\n  background: var(--ag-sidebar) !important;\n  background-color: var(--ag-sidebar) !important;\n  border-right-color: var(--ag-stroke) !important;\n}\nhtml[data-ag-glass] [data-ag-glass-layer='topbar'] {\n  background: transparent !important;\n  border-bottom-color: var(--ag-stroke) !important;\n}\nhtml[data-ag-glass] [data-ag-glass-layer='card'] {\n  background: var(--ag-frost-film), var(--ag-frost-card) !important;\n  box-shadow: var(--ag-frost-card-shadow) !important;\n  border-color: var(--ag-frost-border) !important;\n}\nhtml[data-ag-glass] [data-ag-glass-layer='composer'] {\n  background: var(--ag-frost-film), var(--ag-frost-composer) !important;\n  box-shadow: var(--ag-frost-card-shadow) !important;\n  border-color: var(--ag-frost-border) !important;\n  backdrop-filter: var(--ag-frost-blur) !important;\n}\n\n/* Keep menus, popovers, and dialogs readable with frosted backdrop */\nhtml[data-ag-glass] :is([role='menu'], [role='listbox'], [role='dialog'], [data-slot='popover-content']) {\n  background: var(--ag-frost-film), var(--ag-frost-float) !important;\n  backdrop-filter: var(--ag-frost-blur) !important;\n  box-shadow: var(--ag-frost-card-shadow), 0 18px 48px var(--ag-shadow) !important;\n}\n\nhtml[data-ag-glass] pre,\nhtml[data-ag-glass] code {\n  text-shadow: none !important;\n}\n\nhtml[data-ag-glass] pre {\n  border: 1px solid var(--ag-stroke);\n  border-radius: 10px;\n}\n\nhtml[data-ag-glass] ::selection {\n  background: var(--ag-selected);\n}\n",
+  function createGlassAppearance(prefs, imageURL = '') {
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const mix = (a, b, amount) => a.map((v, i) => Math.round(v * (1 - amount) + b[i] * amount));
+  const solid = value => `rgb(${value.join(',')})`;
+  const alpha = (value, opacity) => `rgba(${value.join(',')},${opacity})`;
+  const luminance = value => value.map(v => {
+    v /= 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+
+  const ZEROG_THEMES = {
+    'obsidian-core':   { base: [8, 12, 26],  left: [56, 225, 255],  right: [139, 92, 246],  floatTint: [22, 42, 82],  floatLight: [110, 224, 255], link: '#7dd3fc' },
+    'celestial-prism': { base: [12, 22, 42], left: [132, 235, 255], right: [244, 143, 190], floatTint: [34, 52, 88],  floatLight: [186, 214, 255], link: '#a5d8ff' },
+    'solar-forge':     { base: [24, 14, 16], left: [255, 196, 86],  right: [236, 92, 128],  floatTint: [68, 36, 34],  floatLight: [255, 206, 124], link: '#fcd34d' },
+    'emerald-nexus':   { base: [6, 22, 24],  left: [72, 240, 185],  right: [56, 198, 240],  floatTint: [18, 62, 62],  floatLight: [110, 242, 204], link: '#6ee7b7' }
+  };
+
+  const AURORA_THEMES = {
+    'polar-cyan':  { base: [6, 16, 28],  left: [34, 230, 192],  right: [56, 189, 248],  floatTint: [18, 56, 72],  floatLight: [96, 232, 212],  link: '#67e8f9' },
+    'cyber-rose':  { base: [22, 10, 32], left: [244, 114, 182], right: [168, 85, 247],  floatTint: [64, 28, 78],  floatLight: [248, 152, 212], link: '#f9a8d4' },
+    'kyoto-jade':  { base: [8, 22, 20],  left: [72, 218, 176],  right: [54, 182, 196],  floatTint: [22, 60, 56],  floatLight: [126, 232, 196], link: '#6ee7b7' },
+    'solar-dusk':  { base: [26, 13, 22], left: [251, 191, 36],  right: [244, 114, 182], floatTint: [72, 36, 52],  floatLight: [253, 200, 124], link: '#fde68a' }
+  };
+
+  const color = prefs.mode === 'color';
+  const zerog = prefs.mode === 'zerog';
+  const aurora = prefs.mode === 'aurora';
+  const image = prefs.mode === 'image';
+  const clear = prefs.mode === 'clear';
+
+  const sceneTheme = zerog
+    ? (ZEROG_THEMES[prefs.zeroGScene] || ZEROG_THEMES['obsidian-core'])
+    : aurora
+      ? (AURORA_THEMES[prefs.auroraScene] || AURORA_THEMES['polar-cyan'])
+      : null;
+
+  const base = sceneTheme
+    ? sceneTheme.base
+    : color
+      ? rgb(prefs.colors.base)
+      : image
+        ? [16, 19, 24]
+        : [0, 0, 0];
+  const left = sceneTheme ? sceneTheme.left : color ? rgb(prefs.colors.left) : base;
+  const right = sceneTheme ? sceneTheme.right : color ? rgb(prefs.colors.right) : base;
+  const light = color && luminance(base) > 0.28;
+
+  const tint = (color || sceneTheme) ? mix(base, mix(left, right, 0.5), sceneTheme ? 0.14 : 0.10) : base;
+  let glass = light ? mix(tint, [255, 255, 255], 0.68) : mix(tint, [20, 24, 34], 0.30);
+  if (!light) {
+    while (luminance(glass) > 0.115) glass = mix(glass, [14, 18, 26], 0.16);
+  }
+
+  const primary = light ? '#141c27' : '#f4f7fc';
+  const secondary = light ? '#3c4654' : '#d6deec';
+  const muted = light ? '#566272' : '#9fb0c8';
+  const accent = (color || sceneTheme) ? mix(left, right, 0.42) : [168, 206, 240];
+  const floatTint = sceneTheme ? sceneTheme.floatTint : color ? tint : image ? [30, 38, 52] : [22, 28, 38];
+  const floatSurface = mix(floatTint, light ? [255, 255, 255] : [10, 14, 22], light ? 0.68 : 0.44);
+  const floatLight = sceneTheme ? sceneTheme.floatLight : color ? accent : [182, 206, 234];
+  const floatAccent = mix(floatLight, light ? [18, 26, 38] : [245, 250, 255], light ? 0.65 : 0.28);
+
+  const link = light ? '#1a5cb8' : (sceneTheme?.link || '#7dd3fc');
+  const stroke = light ? 'rgba(20,28,39,.13)' : alpha(mix(floatLight, [255, 255, 255], 0.55), 0.16);
+  const gleam = light ? 'rgba(255,255,255,.76)' : alpha(mix(floatLight, [255, 255, 255], 0.45), 0.24);
+  const strength = Number.isFinite(prefs.surfaceStrength) ? Math.max(0, Math.min(100, prefs.surfaceStrength)) : 48;
+  const thickness = (opacity, ceiling) =>
+    strength < 50
+      ? opacity * (0.48 + 0.52 * strength / 50)
+      : opacity + (ceiling - opacity) * (strength - 50) / 50;
+  const accentInk = light ? mix(accent, [16, 24, 38], 0.62) : mix(accent, [255, 255, 255], 0.45);
+
+  const background = zerog
+    ? `radial-gradient(ellipse at 52% 38%, ${alpha(left, 0.18)}, transparent 60%), radial-gradient(ellipse at 82% 76%, ${alpha(right, 0.16)}, transparent 58%), linear-gradient(168deg, ${solid(base)} 0%, #050712 100%)`
+    : aurora
+      ? `radial-gradient(ellipse at 32% 10%, ${alpha(left, 0.18)}, transparent 60%), radial-gradient(ellipse at 74% 28%, ${alpha(right, 0.16)}, transparent 56%), linear-gradient(176deg, ${solid(base)} 0%, #040812 100%)`
+      : color
+        ? `radial-gradient(ellipse at 6% 8%,${alpha(left, 0.46)},transparent 58%),radial-gradient(ellipse at 94% 92%,${alpha(right, 0.42)},transparent 60%),radial-gradient(ellipse at 58% -24%,${alpha(mix(left, right, 0.5), 0.18)},transparent 64%),${solid(base)}`
+        : image && imageURL
+          ? `linear-gradient(rgba(0,0,0,${prefs.imageShade / 100}),rgba(0,0,0,${prefs.imageShade / 100})),url(${JSON.stringify(imageURL)}) center/cover no-repeat`
+          : solid(base);
+
+  return {
+    theme: light ? 'light' : 'dark',
+    background,
+    variables: {
+      '--ag-primary': primary,
+      '--ag-secondary': secondary,
+      '--ag-muted': muted,
+      '--ag-inverse': light ? '#ffffff' : '#0f1724',
+      '--ag-solid': light ? '#141c27' : '#f4f7fc',
+      '--ag-main': alpha(glass, thickness(light ? 0.72 : clear ? 0.18 : 0.24, light ? 0.94 : 0.78)),
+      '--ag-sidebar': alpha(glass, thickness(light ? 0.78 : clear ? 0.24 : 0.34, light ? 0.94 : 0.82)),
+      '--ag-soft': clear ? 'rgba(255,255,255,.05)' : alpha(glass, light ? 0.30 : 0.26),
+      '--ag-card': clear && strength <= 50
+        ? alpha([255, 255, 255], thickness(0.065, 0.92))
+        : alpha(glass, thickness(light ? 0.68 : clear ? 0.08 : image ? 0.44 : 0.38, 0.93)),
+      '--ag-menu': solid(light ? mix(glass, [255, 255, 255], 0.38) : mix(glass, floatTint, 0.42)),
+      '--ag-composer': clear && strength <= 50
+        ? alpha([255, 255, 255], thickness(0.08, 0.95))
+        : alpha(glass, thickness(light ? 0.76 : clear ? 0.10 : image ? 0.52 : 0.48, 0.95)),
+      '--ag-bubble': clear
+        ? 'rgba(255,255,255,.08)'
+        : alpha(light ? mix(glass, accent, 0.14) : mix(glass, accent, 0.16), light ? 0.64 : 0.44),
+      '--ag-hover': light ? 'rgba(20,28,39,.07)' : alpha(mix(floatLight, [255, 255, 255], 0.4), 0.11),
+      '--ag-selected': light ? 'rgba(20,28,39,.13)' : alpha(floatLight, 0.21),
+      '--ag-stroke': stroke,
+      '--ag-gleam': gleam,
+      '--ag-shadow': light ? 'rgba(18,26,38,.09)' : 'rgba(0,0,0,.30)',
+      '--ag-text-shadow': light ? 'none' : '0 1px 2px rgba(0,0,0,.46)',
+      '--ag-link': link,
+      '--ag-success': light ? '#157347' : '#6ee7b7',
+      '--ag-danger': light ? '#b42336' : '#fda4af',
+      '--ag-warning': light ? '#9a5214' : '#fcd34d',
+      '--ag-focus': solid(accentInk),
+      '--ag-accent-wash': alpha(accent, light ? 0.15 : 0.16),
+      '--ag-float': solid(floatSurface),
+      '--ag-float-card': alpha(light ? [255, 255, 255] : floatLight, light ? 0.46 : 0.10),
+      '--ag-float-shine': alpha(floatLight, light ? 0.34 : 0.26),
+      '--ag-float-accent': solid(floatAccent),
+      '--ag-scheme': light ? 'light' : 'dark'
+    }
+  };
+},
+  [{"id":"antigravity","name":"反重力極光","family":"電青 × 星雲紫","colors":{"base":"#0c1322","left":"#26b6d4","right":"#8b5cf6"}},{"id":"obsidian","name":"深空黑曜","family":"靜謐星夜藍","colors":{"base":"#111622","left":"#4c6ef5","right":"#6c5ce7"}},{"id":"solar","name":"日冕晨曦","family":"暖金 × 珊瑚光","colors":{"base":"#1c1512","left":"#f59e0b","right":"#e85d75"}},{"id":"mist","name":"晨霧奶白","family":"淺杏 × 柔灰藍","colors":{"base":"#eef1f6","left":"#9cc7e8","right":"#c7b8ea"}},{"id":"jade","name":"翠玉抹茶","family":"青瓷 × 暖米白","colors":{"base":"#e5efe9","left":"#6ec4a7","right":"#c9d69c"}},{"id":"sakura","name":"夜櫻霓虹","family":"暮紫 × 櫻花粉","colors":{"base":"#1c1426","left":"#ec6ea8","right":"#7b68ee"}}],
+  ":host {\n  font: 13px/1.5 \"Segoe UI\", \"Microsoft JhengHei\", sans-serif;\n  color: var(--ag-primary, #f4f7fc);\n  color-scheme: var(--ag-scheme, dark);\n  text-shadow: none;\n  --glass-float: var(--ag-float, #121a2a);\n  --glass-card: var(--ag-float-card, rgba(255, 255, 255, 0.07));\n  --glass-shine: var(--ag-float-shine, rgba(130, 224, 255, 0.2));\n  --glass-accent: var(--ag-float-accent, #7dd3fc);\n  --panel-line: var(--ag-stroke, rgba(220, 238, 255, 0.16));\n  --panel-quiet: var(--ag-muted, #9fb0c8);\n}\n\n* { box-sizing: border-box; }\nbutton, input { font: inherit; }\nbutton { cursor: pointer; color: inherit; }\n[hidden] { display: none !important; }\nbutton:disabled { cursor: default; opacity: 0.45; }\n\n#ag-toolbar {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  -webkit-app-region: no-drag;\n}\n\n.pill-btn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  height: 28px;\n  padding: 0 10px;\n  border-radius: 999px;\n  border: 1px solid var(--panel-line);\n  background: color-mix(in srgb, var(--glass-float) 84%, transparent);\n  backdrop-filter: blur(18px) saturate(135%);\n  box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255, 255, 255, 0.18)), 0 4px 14px rgba(0, 0, 0, 0.22);\n  font-size: 12px;\n  line-height: 1;\n  white-space: nowrap;\n  transition: background-color 140ms, border-color 140ms, transform 120ms;\n}\n\n.pill-btn:hover,\n.pill-btn[aria-expanded='true'] {\n  background: color-mix(in srgb, var(--glass-float) 70%, var(--glass-accent));\n  border-color: color-mix(in srgb, var(--glass-accent) 60%, transparent);\n}\n\n.pill-btn:active { transform: translateY(1px); }\n\n#telemetry-pill {\n  font-variant-numeric: tabular-nums;\n  padding: 0 11px;\n  gap: 7px;\n}\n\n#telemetry-pill .sep {\n  opacity: 0.35;\n}\n\n#telemetry-pill .cache-tag {\n  color: var(--glass-accent);\n  font-weight: 600;\n}\n\n#toggle-orb {\n  width: 11px;\n  height: 11px;\n  border-radius: 50%;\n  background: radial-gradient(circle at 32% 32%, #ffffffd8, var(--glass-accent) 55%, var(--ag-focus, #8b5cf6));\n  box-shadow: 0 0 8px var(--glass-shine);\n}\n\n#panel {\n  position: fixed;\n  right: 16px;\n  top: 44px;\n  width: 436px;\n  max-width: calc(100vw - 24px);\n  max-height: min(880px, calc(100dvh - 58px));\n  display: flex;\n  flex-direction: column;\n  border-radius: 20px;\n  background: linear-gradient(148deg, var(--glass-shine), transparent 52%), color-mix(in srgb, var(--glass-float) 86%, transparent);\n  backdrop-filter: blur(26px) saturate(140%);\n  -webkit-backdrop-filter: blur(26px) saturate(140%);\n  border: 1px solid var(--panel-line);\n  box-shadow: inset 0 1px 0 var(--ag-gleam, rgba(255, 255, 255, 0.2)), 0 24px 72px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.2);\n  overflow: hidden;\n  animation: ag-panel-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);\n}\n\n.panel-header {\n  padding: 18px 20px 14px;\n  display: flex;\n  align-items: flex-start;\n  justify-content: space-between;\n  gap: 12px;\n}\n\n.eyebrow {\n  font-size: 10px;\n  letter-spacing: 2px;\n  font-weight: 700;\n  color: var(--glass-accent);\n  text-transform: uppercase;\n}\n\nh1 {\n  font-size: 19px;\n  line-height: 1.35;\n  margin: 4px 0 2px;\n  font-weight: 600;\n}\n\n.subtitle {\n  color: var(--panel-quiet);\n  font-size: 12px;\n  margin: 0;\n}\n\n#close {\n  display: grid;\n  place-items: center;\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  border: 1px solid transparent;\n  background: transparent;\n}\n\n#close:hover {\n  background: var(--ag-hover, rgba(255, 255, 255, 0.1));\n  border-color: var(--panel-line);\n}\n\n.close-mark {\n  position: relative;\n  display: block;\n  width: 14px;\n  height: 14px;\n}\n\n.close-mark::before,\n.close-mark::after {\n  content: '';\n  position: absolute;\n  left: 50%;\n  top: 50%;\n  width: 12px;\n  height: 1.6px;\n  border-radius: 1px;\n  background: currentColor;\n  transform: translate(-50%, -50%) rotate(45deg);\n}\n\n.close-mark::after { transform: translate(-50%, -50%) rotate(-45deg); }\n\n.panel-body {\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  min-height: 0;\n  padding: 0 20px 18px;\n  scrollbar-width: thin;\n  scrollbar-color: var(--panel-line) transparent;\n}\n\n.choices,\n.segmented {\n  display: grid;\n  gap: 4px;\n  padding: 4px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  border: 1px solid var(--panel-line);\n  border-radius: 12px;\n}\n\n.choices { grid-template-columns: repeat(5, minmax(0, 1fr)); }\n.segmented { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n\n.choice,\n.segmented button {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 4px;\n  border: 1px solid transparent;\n  border-radius: 8px;\n  padding: 7px 4px;\n  background: transparent;\n  font-size: 11.5px;\n  white-space: nowrap;\n}\n\n.choice[aria-pressed='true'],\n.segmented button[aria-pressed='true'] {\n  background: var(--ag-selected, rgba(125, 211, 252, 0.18));\n  border-color: color-mix(in srgb, var(--glass-accent) 55%, transparent);\n  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);\n}\n\n.choice:hover,\n.segmented button:hover {\n  background: var(--ag-hover, rgba(255, 255, 255, 0.09));\n}\n\n.swatch {\n  width: 12px;\n  height: 12px;\n  border-radius: 4px;\n  flex: none;\n  border: 1px solid rgba(255, 255, 255, 0.35);\n}\n\n#swatch-zerog { background: radial-gradient(circle at 40% 40%, #38e1ff, #8b5cf6 58%, #070b1a); }\n#swatch-aurora { background: linear-gradient(140deg, #061426 12%, #20c997 50%, #6366f1 85%); }\n#swatch-color { background: linear-gradient(135deg, #26b6d4, #8b5cf6); }\n#swatch-image { background: linear-gradient(155deg, #9db4c4 44%, #4f7868 46%, #203238); }\n#swatch-clear { background: linear-gradient(135deg, #ffffff44, #ffffff08), repeating-conic-gradient(#555 0% 25%, #757575 0% 50%) 0 0/8px 8px; }\n\n.card-box {\n  margin-top: 14px;\n  padding: 14px;\n  border: 1px solid var(--panel-line);\n  border-radius: 14px;\n  background: linear-gradient(155deg, var(--ag-accent-wash, rgba(125, 211, 252, 0.08)), color-mix(in srgb, var(--glass-float) 38%, transparent));\n}\n\n.section-heading {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  margin: 14px 0 8px;\n  gap: 8px;\n}\n\n.section-heading:first-child { margin-top: 0; }\n.section-heading strong { font-size: 12px; font-weight: 600; }\n.section-heading span { font-size: 10.5px; color: var(--panel-quiet); }\n\n.scene-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.scene-card {\n  padding: 0;\n  overflow: hidden;\n  text-align: left;\n  border: 1px solid var(--panel-line);\n  border-radius: 10px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  transition: border-color 140ms, box-shadow 140ms;\n}\n\n.scene-card:hover,\n.scene-card[aria-pressed='true'] {\n  border-color: var(--ag-focus, #7dd3fc);\n}\n\n.scene-card[aria-pressed='true'] {\n  box-shadow: 0 0 0 1px var(--ag-focus, #7dd3fc);\n}\n\n.scene-preview {\n  display: block;\n  height: 52px;\n}\n\n.scene-card strong {\n  display: block;\n  padding: 6px 9px;\n  font-size: 11.5px;\n  font-weight: 600;\n}\n\n#gallery {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 8px;\n}\n\n.preset {\n  position: relative;\n  min-width: 0;\n  padding: 0;\n  border: 1px solid var(--panel-line);\n  border-radius: 11px;\n  background: transparent;\n  overflow: hidden;\n  text-align: left;\n}\n\n.preset:hover,\n.preset[aria-pressed='true'] {\n  border-color: var(--ag-focus, #7dd3fc);\n  box-shadow: 0 0 0 1px var(--ag-focus, #7dd3fc);\n}\n\n.preset-preview {\n  position: relative;\n  display: block;\n  height: 56px;\n  padding: 9px 9px 0;\n  overflow: hidden;\n  border-bottom: 1px solid var(--panel-line);\n}\n\n.mini-app {\n  display: flex;\n  height: 58px;\n  border: 1px solid var(--preview-stroke);\n  border-radius: 6px;\n  overflow: hidden;\n  background: var(--preview-main);\n}\n\n.mini-sidebar {\n  width: 28%;\n  border-right: 1px solid var(--preview-stroke);\n  background: var(--preview-sidebar);\n  padding: 9px 4px;\n}\n\n.mini-sidebar::before,\n.mini-sidebar::after {\n  content: '';\n  display: block;\n  height: 3px;\n  border-radius: 3px;\n  background: var(--preview-text);\n  opacity: 0.32;\n  margin-bottom: 5px;\n}\n\n.mini-sidebar::after { width: 68%; opacity: 0.16; }\n\n.mini-content {\n  flex: 1;\n  position: relative;\n  padding: 9px 7px;\n}\n\n.mini-content::before {\n  content: '';\n  display: block;\n  width: 58%;\n  height: 3px;\n  border-radius: 3px;\n  background: var(--preview-text);\n  opacity: 0.45;\n  box-shadow: 0 7px 0 var(--preview-text);\n}\n\n.mini-content::after {\n  content: '';\n  position: absolute;\n  inset: 30px 7px 8px;\n  border: 1px solid var(--preview-stroke);\n  border-radius: 5px;\n  background: var(--preview-composer);\n}\n\n.preset-copy { display: block; padding: 7px 8px 8px; }\n.preset-copy strong { display: block; font-size: 11.5px; font-weight: 600; }\n.preset-copy small { display: block; color: var(--panel-quiet); font-size: 10px; margin-top: 1px; }\n\n.telemetry-box {\n  margin-top: 10px;\n  padding: 10px 12px;\n  border-radius: 10px;\n  border: 1px solid var(--panel-line);\n  background: rgba(6, 12, 26, 0.38);\n  font-variant-numeric: tabular-nums;\n}\n\n.telemetry-top {\n  display: flex;\n  justify-content: space-between;\n  align-items: baseline;\n  font-size: 12px;\n}\n\n.cache-bar {\n  height: 4px;\n  border-radius: 999px;\n  background: rgba(255, 255, 255, 0.12);\n  margin: 7px 0;\n  overflow: hidden;\n}\n\n.cache-bar i {\n  display: block;\n  height: 100%;\n  width: 0%;\n  background: linear-gradient(90deg, var(--glass-accent), var(--ag-focus, #34d399));\n  transition: width 260ms ease;\n}\n\n.model-chips {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr));\n  gap: 5px;\n  margin-top: 6px;\n  font-size: 10.5px;\n}\n\n.model-chips span {\n  padding: 4px 5px;\n  border-radius: 7px;\n  background: rgba(255, 255, 255, 0.05);\n  border: 1px solid var(--panel-line);\n  text-align: center;\n}\n\n.launch-grid {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 7px;\n  margin-top: 8px;\n}\n\n.launch-btn {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  padding: 8px 10px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  font-size: 12px;\n}\n\n.launch-btn:hover { background: var(--ag-hover, rgba(255, 255, 255, 0.12)); }\n.launch-btn[data-tier='neon'] { border-color: rgba(56, 236, 255, 0.48); }\n.launch-btn[data-tier='hydrogen'] { border-color: rgba(255, 206, 86, 0.48); }\n.launch-btn[data-tier='flash'] { border-color: rgba(72, 245, 178, 0.48); }\n.launch-btn[data-toy='cache'] { border-color: rgba(130, 232, 255, 0.52); }\n\n.control {\n  margin-top: 14px;\n  padding-top: 14px;\n  border-top: 1px solid var(--panel-line);\n}\n\nlabel {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n  font-size: 12px;\n}\n\n.range-label { margin-top: 11px; }\n\noutput {\n  font-variant-numeric: tabular-nums;\n  font-size: 11px;\n  border-radius: 6px;\n  padding: 1px 6px;\n  background: var(--ag-hover, rgba(255, 255, 255, 0.1));\n}\n\ninput[type='range'] {\n  display: block;\n  width: 100%;\n  height: 18px;\n  accent-color: var(--ag-focus, #7dd3fc);\n  margin: 7px 0 0;\n  cursor: pointer;\n}\n\ninput[type='checkbox'] {\n  accent-color: var(--ag-focus, #7dd3fc);\n  width: 15px;\n  height: 15px;\n  cursor: pointer;\n}\n\n.note {\n  font-size: 11px;\n  color: var(--panel-quiet);\n  margin: 7px 0 0;\n  line-height: 1.55;\n}\n\ndetails {\n  margin-top: 12px;\n  border: 1px solid var(--panel-line);\n  border-radius: 10px;\n  padding: 9px 11px;\n}\n\nsummary { cursor: pointer; font-size: 12px; }\ndetails[open] summary { margin-bottom: 10px; }\n\n.palette { display: flex; gap: 8px; }\n.palette label { display: block; flex: 1; font-size: 11px; color: var(--panel-quiet); }\n.palette input {\n  display: block;\n  width: 100%;\n  height: 30px;\n  border: 1px solid var(--panel-line);\n  border-radius: 7px;\n  padding: 2px;\n  margin-top: 4px;\n  background: transparent;\n  cursor: pointer;\n}\n\n.action {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  width: 100%;\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  padding: 8px;\n  background: var(--ag-soft, rgba(255, 255, 255, 0.05));\n  font-size: 12px;\n}\n\n.action:hover { background: var(--ag-hover, rgba(255, 255, 255, 0.12)); }\n\n.panel-footer {\n  padding: 12px 20px 14px;\n  border-top: 1px solid var(--panel-line);\n  flex: none;\n}\n\n.footer-actions {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 10px;\n}\n\n#original {\n  border: 0;\n  padding: 6px 0;\n  background: transparent;\n  color: var(--panel-quiet);\n  font-size: 11.5px;\n}\n\n#original:hover { color: var(--ag-primary, #f4f7fc); }\n\n#done {\n  border: 1px solid var(--panel-line);\n  border-radius: 9px;\n  background: var(--ag-selected, rgba(125, 211, 252, 0.2));\n  padding: 6px 16px;\n  font-size: 12px;\n}\n\n#status {\n  font-size: 10.5px;\n  color: var(--panel-quiet);\n  min-height: 15px;\n  margin-top: 6px;\n}\n\n@keyframes ag-panel-in {\n  from { opacity: 0; transform: translateY(-5px) scale(0.99); }\n  to { opacity: 1; transform: translateY(0) scale(1); }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  #panel { animation: none; }\n}\n",
+  function createZeroGLayer(container, scenes = []) {
+  const fps = 24;
+  const maxWidth = 1920;
+  const maxHeight = 1200;
+  const tau = Math.PI * 2;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const fallbackScenes = [{
+    id: 'obsidian-core',
+    palette: {
+      bgTop: '#060a18', bgMid: '#0b1229', bgBot: '#040610',
+      coreA: [56, 225, 255], coreB: [139, 92, 246],
+      nebulaA: 'rgba(56,225,255,.14)', nebulaB: 'rgba(139,92,246,.12)'
+    }
+  }];
+  const sceneList = Array.isArray(scenes) && scenes.length ? scenes : fallbackScenes;
+
+  const TIER_SPEC = {
+    neon:     { color: [56, 236, 255],  accent: [236, 98, 255],  emote: '⚡✨', label: 'Neon',     glow: 1.0,  speed: 1.08 },
+    hydrogen: { color: [255, 206, 86],  accent: [255, 132, 92],  emote: '🌟💛', label: 'Hydrogen', glow: 0.95, speed: 0.95 },
+    flash:    { color: [72, 245, 178],  accent: [148, 255, 214], emote: '💨💚', label: 'Flash',    glow: 0.9,  speed: 1.28 },
+    other:    { color: [186, 152, 255], accent: [148, 198, 255], emote: '🔮✨', label: 'Quantum',  glow: 0.85, speed: 0.98 }
+  };
+
+  // Wave-undulation pose parameters per PBR species (all face RIGHT in atlas).
+  const CRAFT_PROFILES = {
+    manta:   { qx: 0, qy: 0, poses: 10, hz: 0.58, bend: 0.036, lag: 3.1, width: 108, speed: 0.056, maxTurn: 2.3, alpha: 0.86, canForage: true },
+    phoenix: { qx: 1, qy: 0, poses: 8,  hz: 0.92, bend: 0.022, lag: 2.5, width: 78,  speed: 0.082, maxTurn: 3.4, alpha: 0.90, canForage: true },
+    jelly:   { qx: 0, qy: 1, poses: 10, hz: 0.72, bend: 0.052, lag: 4.4, width: 92,  speed: 0.044, maxTurn: 2.0, alpha: 0.84, canForage: true },
+    whale:   { qx: 1, qy: 1, poses: 10, hz: 0.34, bend: 0.024, lag: 3.4, width: 370, speed: 0.015, maxTurn: 0.7, alpha: 0.44, canForage: false }
+  };
+
+  const MONOLITH_SPECS = [
+    { kind: 'obelisk',   qx: 0, qy: 0, x: 0.14, y: 0.74, size: 112, depth: 0.52, vy: -0.0045, sway: 0.07, phase: 0.4 },
+    { kind: 'gyroscope', qx: 1, qy: 0, x: 0.84, y: 0.25, size: 126, depth: 0.62, vy: -0.0032, sway: 0.14, phase: 1.9 },
+    { kind: 'crystals',  qx: 0, qy: 1, x: 0.24, y: 0.26, size: 96,  depth: 0.44, vy: -0.0052, sway: 0.09, phase: 3.1 },
+    { kind: 'island',    qx: 1, qy: 1, x: 0.86, y: 0.78, size: 138, depth: 0.58, vy: -0.0036, sway: 0.06, phase: 4.7 },
+    { kind: 'crystals',  qx: 0, qy: 1, x: 0.48, y: 0.86, size: 78,  depth: 0.36, vy: -0.0048, sway: 0.08, phase: 5.5 }
+  ];
+
+  let active = false;
+  let motion = true;
+  let disposed = false;
+  let mouseGravity = true;
+  let sceneId = sceneList[0].id;
+  let droneCount = 16;
+  let canvas = null;
+  let plate = null;
+  let ctx = null;
+  let observer = null;
+  let timer = null;
+  let lastTick = 0;
+  let time = 0;
+  let frames = 0;
+  let drawTime = 0;
+  let flipUntil = 0;
+  let pointer = { x: 0.5, y: 0.5, active: false };
+  let crystalIdSeq = 0;
+  let seed = 40931;
+
+  // Loaded external PBR images & baked sprite caches
+  const backdropCache = new Map(); // sceneId -> HTMLImageElement
+  let craftsAtlasImg = null;
+  let monolithsAtlasImg = null;
+  let craftPoses = null;    // { manta: [canvas...], phoenix: [...], jelly: [...], whale: [...] }
+  let monolithSprites = null; // { obelisk: canvas, gyroscope: canvas, crystals: canvas, island: canvas }
+
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const currentScene = () => sceneList.find(s => s.id === sceneId) || sceneList[0];
+
+  const stars = Array.from({ length: 95 }, () => ({
+    x: rand(), y: rand(),
+    size: 0.5 + rand() * 1.15,
+    phase: rand() * tau,
+    speed: 0.35 + rand() * 0.85
+  }));
+  const motes = Array.from({ length: 58 }, () => ({
+    x: rand(), y: rand(),
+    vx: (rand() - 0.5) * 0.006,
+    vy: -0.005 - rand() * 0.011,
+    r: 0.8 + rand() * 1.7,
+    alpha: 0.16 + rand() * 0.36,
+    hueMix: rand()
+  }));
+  const monoliths = MONOLITH_SPECS.map(s => ({ ...s }));
+  const crystals = [];
+  const shockwaves = [];
+  const emotes = [];
+  const tokenRemainder = { neon: 0, hydrogen: 0, flash: 0, other: 0 };
+
+  let crafts = [];
+  function makeCraft(i) {
+    // Slot 0 is always the majestic colossal Sky-Whale in deep background; slot 10 adds a distant second whale when dense.
+    const kind = (i === 0 || i === 18) ? 'whale' : i % 3 === 1 ? 'phoenix' : i % 3 === 2 ? 'manta' : 'jelly';
+    const prof = CRAFT_PROFILES[kind];
+    const dir = i % 2 === 0 ? 1 : -1;
+    const depth = kind === 'whale' ? 0.44 : 0.48 + rand() * 0.46;
+    const sizeScale = kind === 'whale' ? (i === 0 ? 1.0 : 0.68) : (0.62 + depth * 0.52);
+    return {
+      id: i,
+      kind,
+      x: rand(),
+      y: kind === 'whale' ? (i === 0 ? 0.46 : 0.72) : (0.14 + rand() * 0.72),
+      dir,
+      heading: dir > 0 ? 0 : Math.PI,
+      vx: dir * prof.speed * (0.75 + rand() * 0.4),
+      vy: (rand() - 0.5) * 0.012,
+      baseSpeed: prof.speed * (0.8 + rand() * 0.4),
+      maxTurn: prof.maxTurn,
+      width: prof.width * sizeScale,
+      depth,
+      alpha: prof.alpha * (kind === 'whale' ? 1 : (0.58 + depth * 0.42)),
+      phase: rand() * tau,
+      driftY: 0.16 + rand() * 0.68,
+      targetId: null,
+      chaseTime: 0,
+      cooldown: 0,
+      boostUntil: 0,
+      tint: null,
+      trail: []
+    };
+  }
+  function syncCrafts() {
+    while (crafts.length < droneCount) crafts.push(makeCraft(crafts.length));
+    if (crafts.length > droneCount) crafts.length = droneCount;
+  }
+  syncCrafts();
+
+  // Crop tight alpha bounding box from a 2x2 quadrant of a transparent PNG atlas
+  function cropQuadrant(img, qx, qy, maxDim = 420) {
+    const qw = Math.floor(img.naturalWidth / 2);
+    const qh = Math.floor(img.naturalHeight / 2);
+    const tmp = document.createElement('canvas');
+    tmp.width = qw;
+    tmp.height = qh;
+    const tc = tmp.getContext('2d', { willReadFrequently: true });
+    tc.drawImage(img, qx * qw, qy * qh, qw, qh, 0, 0, qw, qh);
+    const pixels = tc.getImageData(0, 0, qw, qh).data;
+
+    let minX = qw, minY = qh, maxX = 0, maxY = 0;
+    for (let y = 0; y < qh; y += 2) {
+      for (let x = 0; x < qw; x += 2) {
+        if (pixels[(y * qw + x) * 4 + 3] > 20) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX <= minX || maxY <= minY) return tmp;
+    const pad = 4;
+    minX = Math.max(0, minX - pad);
+    minY = Math.max(0, minY - pad);
+    maxX = Math.min(qw - 1, maxX + pad);
+    maxY = Math.min(qh - 1, maxY + pad);
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    const scale = Math.min(1, maxDim / Math.max(bw, bh));
+    const out = document.createElement('canvas');
+    out.width = Math.max(4, Math.round(bw * scale));
+    out.height = Math.max(4, Math.round(bh * scale));
+    const oc = out.getContext('2d');
+    oc.imageSmoothingEnabled = true;
+    oc.imageSmoothingQuality = 'high';
+    oc.drawImage(tmp, minX, minY, bw, bh, 0, 0, out.width, out.height);
+    tmp.width = tmp.height = 1;
+    return out;
+  }
+
+  // Bake subtle organic gliding/swimming wave poses for right-facing PBR crafts (tail on left, head on right).
+  function bakeCraftPoses(img) {
+    const result = {};
+    for (const [kind, prof] of Object.entries(CRAFT_PROFILES)) {
+      const base = cropQuadrant(img, prof.qx, prof.qy, kind === 'whale' ? 480 : 280);
+      const bw = base.width;
+      const bh = base.height;
+      const amp = Math.max(3, Math.round(bh * prof.bend * 2.2));
+      const poses = [];
+      for (let p = 0; p < prof.poses; p++) {
+        const angle = (p / prof.poses) * tau;
+        const frame = document.createElement('canvas');
+        frame.width = bw;
+        frame.height = bh + amp * 2;
+        const fc = frame.getContext('2d');
+        const slices = Math.min(48, Math.max(18, Math.round(bw / 6)));
+        const sw = bw / slices;
+        for (let s = 0; s < slices; s++) {
+          const sx = s * sw;
+          // 0 at nose (right), 1 at tail/tentacles (left)
+          const tailFrac = 1 - (sx + sw * 0.5) / bw;
+          const wave = Math.sin(angle - tailFrac * prof.lag) * amp * Math.pow(tailFrac, 1.55);
+          fc.drawImage(base, sx, 0, sw + 0.6, bh, sx, amp + wave, sw + 0.6, bh);
+        }
+        poses.push(frame);
+      }
+      base.width = base.height = 1;
+      result[kind] = poses;
+    }
+    return result;
+  }
+
+  function bakeMonolithSprites(img) {
+    return {
+      obelisk:   cropQuadrant(img, 0, 0, 260),
+      gyroscope: cropQuadrant(img, 1, 0, 260),
+      crystals:  cropQuadrant(img, 0, 1, 240),
+      island:    cropQuadrant(img, 1, 1, 280)
+    };
+  }
+
+  function glow(c, x, y, r, rgb, strength = 1) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${strength})`);
+    g.addColorStop(0.28, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${strength * 0.30})`);
+    g.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  function bake() {
+    if (!plate) return;
+    const c = plate.getContext('2d');
+    const w = plate.width;
+    const h = plate.height;
+    const pal = currentScene().palette;
+
+    const sky = c.createLinearGradient(0, 0, w * 0.35, h);
+    sky.addColorStop(0, pal.bgTop);
+    sky.addColorStop(0.52, pal.bgMid);
+    sky.addColorStop(1, pal.bgBot);
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+
+    const img = backdropCache.get(sceneId);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const iw = img.naturalWidth * scale;
+      const ih = img.naturalHeight * scale;
+      c.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+      // Subtle atmospheric dim veil for effortless white-text legibility
+      c.fillStyle = 'rgba(4,7,16,0.18)';
+      c.fillRect(0, 0, w, h);
+    } else {
+      const n1 = c.createRadialGradient(w * 0.66, h * 0.40, 0, w * 0.66, h * 0.40, w * 0.56);
+      n1.addColorStop(0, pal.nebulaA);
+      n1.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = n1;
+      c.fillRect(0, 0, w, h);
+      const n2 = c.createRadialGradient(w * 0.22, h * 0.78, 0, w * 0.22, h * 0.78, w * 0.5);
+      n2.addColorStop(0, pal.nebulaB);
+      n2.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = n2;
+      c.fillRect(0, 0, w, h);
+    }
+
+    const vig = c.createRadialGradient(w * 0.56, h * 0.44, h * 0.22, w * 0.56, h * 0.44, w * 0.86);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(2,4,12,0.52)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, w, h);
+  }
+
+  function resize() {
+    if (!canvas) return;
+    const bounds = container.getBoundingClientRect();
+    const scale = Math.min(1, maxWidth / Math.max(1, bounds.width), maxHeight / Math.max(1, bounds.height));
+    const w = Math.max(1, Math.round(bounds.width * scale));
+    const h = Math.max(1, Math.round(bounds.height * scale));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = plate.width = w;
+      canvas.height = plate.height = h;
+      bake();
+    }
+  }
+
+  function onPointerMove(e) {
+    if (!mouseGravity || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pointer.x = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    pointer.y = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+    pointer.active = true;
+  }
+  function onPointerLeave() { pointer.active = false; }
+
+  function ensure() {
+    if (canvas) return;
+    canvas = document.createElement('canvas');
+    canvas.dataset.agZerog = '';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+    plate = document.createElement('canvas');
+    ctx = canvas.getContext('2d', { alpha: false });
+    container.append(canvas);
+    resize();
+    bake();
+    observer = new ResizeObserver(() => {
+      if (active && !document.hidden) { resize(); draw(0.016); }
+    });
+    observer.observe(container);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerleave', onPointerLeave, { passive: true });
+  }
+
+  function spawnCrystals(tier = 'neon', count = 6) {
+    const spec = TIER_SPEC[tier] || TIER_SPEC.other;
+    const toAdd = Math.min(count, Math.max(0, 48 - crystals.length));
+    for (let i = 0; i < toAdd; i++) {
+      crystals.push({
+        id: ++crystalIdSeq,
+        tier: TIER_SPEC[tier] ? tier : 'other',
+        x: 0.24 + rand() * 0.58,
+        y: 0.94 + rand() * 0.08 + i * 0.02,
+        vx: (rand() - 0.5) * 0.022,
+        vy: -(0.038 + rand() * 0.028) * spec.speed,
+        spin: rand() * tau,
+        spinSpeed: 1.6 + rand() * 1.8,
+        size: 6.4 + rand() * 2.2,
+        age: 0,
+        captured: false,
+        claimers: new Set()
+      });
+    }
+    if (active && !timer && shouldRun()) sync();
+  }
+
+  function addShockwave(nx, ny, rgb, maxRadius = 0.22, width = 2.2, label = '') {
+    shockwaves.push({ x: nx, y: ny, r: 0.01, maxR: maxRadius, rgb, width, alpha: 0.9, label });
+    if (shockwaves.length > 24) shockwaves.shift();
+  }
+
+  function addEmote(nx, ny, text, rgb) {
+    emotes.push({ x: nx, y: ny, vy: -0.042, text, rgb, life: 1.85, age: 0 });
+    if (emotes.length > 24) emotes.shift();
+  }
+
+  function drawMonoliths(w, h, pal, dt, gravSign) {
+    if (!monolithSprites) return;
+    const pxOff = mouseGravity && pointer.active ? (pointer.x - 0.5) * 26 : 0;
+    const pyOff = mouseGravity && pointer.active ? (pointer.y - 0.5) * 18 : 0;
+    const unit = Math.min(w, h) / 900;
+
+    for (const m of monoliths) {
+      m.y += m.vy * gravSign * dt;
+      if (m.y < -0.14) m.y = 1.14;
+      if (m.y > 1.16) m.y = -0.12;
+      const sprite = monolithSprites[m.kind];
+      if (!sprite) continue;
+
+      const x = m.x * w - pxOff * m.depth;
+      const y = m.y * h - pyOff * m.depth + Math.sin(time * 0.7 + m.phase) * 7 * unit;
+      const scale = (m.size * unit) / Math.max(sprite.width, sprite.height);
+      const dw = sprite.width * scale;
+      const dh = sprite.height * scale;
+      const tilt = Math.sin(time * 0.42 + m.phase) * m.sway;
+
+      ctx.save();
+      ctx.globalAlpha = 0.54 + m.depth * 0.26;
+      glow(ctx, x, y, Math.max(dw, dh) * 0.68, m.kind === 'gyroscope' ? pal.coreA : pal.coreB, 0.16);
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.drawImage(sprite, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
+    }
+  }
+
+  function stepCrystalsAndCrafts(w, h, pal, dt, gravSign) {
+    const unit = Math.min(w, h) / 900;
+
+    // 1. Move & draw Token Crystals
+    for (let i = crystals.length - 1; i >= 0; i--) {
+      const cr = crystals[i];
+      cr.age += dt;
+      cr.spin += cr.spinSpeed * dt;
+      const targetVy = cr.y > 0.24 ? -0.028 * gravSign : Math.sin(time * 1.6 + cr.id) * 0.011;
+      cr.vy += (targetVy - cr.vy) * Math.min(1, dt * 1.8);
+      cr.vx += (Math.sin(time * 1.1 + cr.id * 1.7) * 0.014 - cr.vx) * Math.min(1, dt * 1.4);
+      cr.x = clamp(cr.x + cr.vx * dt, 0.08, 0.92);
+      cr.y += cr.vy * dt;
+
+      if (cr.captured || cr.age > 26 || cr.y < -0.08 || cr.y > 1.18) {
+        crystals.splice(i, 1);
+        continue;
+      }
+
+      const spec = TIER_SPEC[cr.tier] || TIER_SPEC.other;
+      const x = cr.x * w;
+      const y = cr.y * h;
+      const r = cr.size * Math.max(0.85, unit);
+      glow(ctx, x, y, r * 3.8, spec.color, 0.42 * spec.glow);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(cr.spin * 0.5);
+      const squash = 0.56 + 0.44 * Math.abs(Math.cos(cr.spin));
+      ctx.scale(squash, 1);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.28);
+      ctx.lineTo(r * 0.92, 0);
+      ctx.lineTo(0, r * 1.28);
+      ctx.lineTo(-r * 0.92, 0);
+      ctx.closePath();
+      const g = ctx.createLinearGradient(-r, -r, r, r);
+      g.addColorStop(0, `rgb(${spec.color.join(',')})`);
+      g.addColorStop(1, `rgb(${spec.accent.join(',')})`);
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Assign up to 3 foraging PBR crafts per crystal
+    const crystalMap = new Map(crystals.map(c => [c.id, c]));
+    for (const cr of crystals) {
+      for (const cid of [...cr.claimers]) {
+        const c = crafts[cid];
+        if (!c || c.targetId !== cr.id) cr.claimers.delete(cid);
+      }
+      if (cr.claimers.size >= 3) continue;
+      const candidates = [];
+      for (const c of crafts) {
+        if (!CRAFT_PROFILES[c.kind].canForage || c.targetId !== null || c.cooldown > 0) continue;
+        const dist = Math.hypot(c.x - cr.x, c.y - cr.y);
+        if (dist < 0.62) candidates.push({ c, dist });
+      }
+      candidates.sort((a, b) => a.dist - b.dist);
+      for (const { c } of candidates.slice(0, 3 - cr.claimers.size)) {
+        c.targetId = cr.id;
+        c.chaseTime = 0;
+        cr.claimers.add(c.id);
+      }
+    }
+
+    // 3. Depth-sorted PBR crafts (Sky-Whales in back, agile drones in front)
+    const ordered = crafts.slice().sort((a, b) => a.depth - b.depth);
+    for (const c of ordered) {
+      const prof = CRAFT_PROFILES[c.kind];
+      if (c.cooldown > 0) c.cooldown = Math.max(0, c.cooldown - dt);
+      let desiredAngle = c.heading;
+      let desiredSpeed = c.baseSpeed;
+      const target = c.targetId !== null ? crystalMap.get(c.targetId) : null;
+
+      if (target && !target.captured) {
+        c.chaseTime += dt;
+        const dx = target.x - c.x;
+        const dy = target.y - c.y;
+        const dist = Math.hypot(dx, dy);
+        desiredAngle = Math.atan2(dy, dx);
+        desiredSpeed = dist < 0.045 ? c.baseSpeed * 0.9 : c.baseSpeed * 2.15;
+
+        if (dist < 0.026) {
+          target.captured = true;
+          const spec = TIER_SPEC[target.tier] || TIER_SPEC.other;
+          c.targetId = null;
+          c.cooldown = 0.8;
+          c.boostUntil = time + 1.5;
+          c.tint = spec.color;
+          addShockwave(target.x, target.y, spec.color, target.tier === 'neon' ? 0.17 : 0.11, 2.4);
+          addEmote(target.x, target.y - 0.025, spec.emote, spec.color);
+          for (const otherId of target.claimers) {
+            if (otherId === c.id) continue;
+            const loser = crafts[otherId];
+            if (loser && loser.targetId === target.id) {
+              loser.targetId = null;
+              loser.cooldown = 1.3;
+              addEmote(loser.x, loser.y - 0.02, '💫💨', pal.coreB);
+            }
+          }
+          target.claimers.clear();
+        } else if (c.chaseTime > 10) {
+          target.claimers.delete(c.id);
+          c.targetId = null;
+          c.cooldown = 1.6;
+        }
+      } else {
+        c.targetId = null;
+        if (c.kind === 'whale') {
+          const driftVy = Math.sin(time * 0.35 + c.phase) * 0.004;
+          desiredAngle = Math.atan2(driftVy, c.dir * 0.05);
+        } else {
+          // Graceful sweeping cruise across the sanctuary with gentle wave altitude
+          const targetY = c.driftY + Math.sin(time * 0.45 + c.phase) * 0.11;
+          const dy = clamp((targetY - c.y) * 0.85, -0.35, 0.35);
+          desiredAngle = Math.atan2(dy, c.dir);
+          if (time < c.boostUntil) desiredSpeed *= 1.4;
+        }
+      }
+
+      if (mouseGravity && pointer.active && !target && c.kind !== 'whale') {
+        const mdx = c.x - pointer.x;
+        const mdy = c.y - pointer.y;
+        const md = Math.hypot(mdx, mdy);
+        if (md > 0.01 && md < 0.14) {
+          desiredAngle = Math.atan2(mdy, mdx);
+          desiredSpeed *= 1.3;
+        }
+      }
+
+      let diff = desiredAngle - c.heading;
+      while (diff > Math.PI) diff -= tau;
+      while (diff < -Math.PI) diff += tau;
+      const maxDelta = c.maxTurn * dt * (target ? 1.4 : 1);
+      c.heading += clamp(diff, -maxDelta, maxDelta);
+
+      const curSpeed = Math.hypot(c.vx, c.vy);
+      const nextSpeed = curSpeed + (desiredSpeed - curSpeed) * Math.min(1, dt * 3.2);
+      c.vx = Math.cos(c.heading) * nextSpeed;
+      c.vy = Math.sin(c.heading) * nextSpeed * 0.82;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+
+      // Seamless offscreen wrap-around
+      const margin = c.kind === 'whale' ? 0.22 : 0.09;
+      if (c.x > 1 + margin) { c.x = -margin; c.dir = 1; c.trail.length = 0; }
+      if (c.x < -margin)    { c.x = 1 + margin; c.dir = -1; c.trail.length = 0; }
+      if (c.y < 0.06) { c.y = 0.06; c.vy = Math.abs(c.vy); }
+      if (c.y > 0.94) { c.y = 0.94; c.vy = -Math.abs(c.vy); }
+
+      const px = c.x * w;
+      const py = c.y * h;
+      const rgb = (time < c.boostUntil + 2.0 && c.tint) ? c.tint : (c.kind === 'jelly' ? pal.coreB : pal.coreA);
+
+      if (c.kind !== 'whale') {
+        c.trail.push([px, py]);
+        if (c.trail.length > 10) c.trail.shift();
+        if (c.trail.length > 2) {
+          for (let t = 1; t < c.trail.length; t++) {
+            const p0 = c.trail[t - 1], p1 = c.trail[t];
+            if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 90) continue;
+            const frac = t / c.trail.length;
+            ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(frac * 0.28).toFixed(3)})`;
+            ctx.lineWidth = frac * 2.0;
+            ctx.beginPath();
+            ctx.moveTo(p0[0], p0[1]);
+            ctx.lineTo(p1[0], p1[1]);
+            ctx.stroke();
+          }
+        }
+      }
+
+      const poses = craftPoses?.[c.kind];
+      if (poses && poses.length) {
+        const poseIdx = Math.floor((((time * prof.hz + c.phase) % 1) + 1) % 1 * poses.length) % poses.length;
+        const sprite = poses[poseIdx];
+        const dw = c.width * unit;
+        const dh = dw * (sprite.height / sprite.width);
+        const facingLeft = Math.cos(c.heading) < 0;
+        const pitch = facingLeft
+          ? clamp(Math.atan2(c.vy, -c.vx), -0.42, 0.42)
+          : clamp(Math.atan2(c.vy, c.vx), -0.42, 0.42);
+
+        ctx.save();
+        ctx.globalAlpha = c.alpha;
+        ctx.translate(px, py);
+        if (facingLeft) ctx.scale(-1, 1);
+        ctx.rotate(pitch);
+        if (time < c.boostUntil) {
+          glow(ctx, 0, 0, dw * 0.55, rgb, 0.28);
+        }
+        ctx.drawImage(sprite, -dw / 2, -dh / 2, dw, dh);
+        ctx.restore();
+      } else {
+        // Minimal luminous fallback while atlas streams in on initial millisecond
+        glow(ctx, px, py, 14 * unit, rgb, 0.45);
+      }
+    }
+  }
+
+  function drawShockwavesAndEmotes(w, h, dt) {
+    const minDim = Math.min(w, h);
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 3.8) + dt * 0.08;
+      sw.alpha = Math.max(0, 1 - sw.r / sw.maxR);
+      if (sw.alpha <= 0.02) { shockwaves.splice(i, 1); continue; }
+      const x = sw.x * w;
+      const y = sw.y * h;
+      const rad = sw.r * minDim;
+      ctx.save();
+      ctx.strokeStyle = `rgba(${sw.rgb[0]},${sw.rgb[1]},${sw.rgb[2]},${(sw.alpha * 0.85).toFixed(3)})`;
+      ctx.lineWidth = sw.width * sw.alpha + 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, tau);
+      ctx.stroke();
+      if (sw.label && sw.alpha > 0.25) {
+        ctx.font = '600 11.5px "Segoe UI","Microsoft JhengHei",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = `rgba(232,248,255,${(sw.alpha * 0.94).toFixed(3)})`;
+        ctx.fillText(sw.label, x, y - rad - 7);
+      }
+      ctx.restore();
+    }
+    for (let i = emotes.length - 1; i >= 0; i--) {
+      const em = emotes[i];
+      em.age += dt;
+      em.y += em.vy * dt;
+      if (em.age >= em.life) { emotes.splice(i, 1); continue; }
+      const alpha = Math.min(1, em.age * 5, (em.life - em.age) * 1.4);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '15px "Segoe UI Emoji","Segoe UI",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(em.text, em.x * w, em.y * h);
+      ctx.restore();
+    }
+  }
+
+  function draw(dt = 0.04) {
+    if (!active || disposed || !ctx) return;
+    const start = performance.now();
+    const w = canvas.width;
+    const h = canvas.height;
+    const pal = currentScene().palette;
+    const gravSign = time < flipUntil ? -2.4 : 1;
+
+    ctx.globalAlpha = 1;
+    ctx.drawImage(plate, 0, 0);
+
+    // Subtle twinkling stars
+    for (const s of stars) {
+      ctx.globalAlpha = 0.14 + 0.48 * (0.5 + 0.5 * Math.sin(time * s.speed + s.phase));
+      ctx.fillStyle = '#dff2ff';
+      ctx.fillRect(s.x * w, s.y * h, s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // Anti-gravity upward stardust motes
+    for (const m of motes) {
+      m.x += m.vx * dt;
+      m.y += m.vy * gravSign * dt;
+      if (mouseGravity && pointer.active) {
+        const dx = pointer.x - m.x;
+        const dy = pointer.y - m.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.0005 && d2 < 0.03) {
+          m.x += dx * 0.35 * dt;
+          m.y += dy * 0.35 * dt;
+        }
+      }
+      if (m.y < -0.02) { m.y = 1.02; m.x = rand(); }
+      if (m.y > 1.02) { m.y = -0.02; m.x = rand(); }
+      if (m.x < 0) m.x = 1;
+      if (m.x > 1) m.x = 0;
+      const rgb = m.hueMix > 0.5 ? pal.coreA : pal.coreB;
+      ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${m.alpha})`;
+      ctx.beginPath();
+      ctx.arc(m.x * w, m.y * h, m.r, 0, tau);
+      ctx.fill();
+    }
+
+    drawMonoliths(w, h, pal, dt, gravSign);
+    stepCrystalsAndCrafts(w, h, pal, dt, gravSign);
+    drawShockwavesAndEmotes(w, h, dt);
+
+    frames++;
+    drawTime += performance.now() - start;
+  }
+
+  function stop() { clearTimeout(timer); timer = null; lastTick = 0; }
+  function shouldRun() { return active && motion && !document.hidden && !reduced.matches && !disposed; }
+  function tick() {
+    timer = null;
+    if (!shouldRun()) return;
+    const now = performance.now();
+    const dt = lastTick ? Math.min(0.12, (now - lastTick) / 1000) : 1 / fps;
+    lastTick = now;
+    time += dt;
+    draw(dt);
+    timer = setTimeout(tick, 1000 / fps);
+  }
+  function sync() {
+    stop();
+    if (!active || disposed) return;
+    resize();
+    draw(0.016);
+    if (shouldRun()) timer = setTimeout(tick, 1000 / fps);
+  }
+  function release() {
+    stop();
+    observer?.disconnect();
+    observer = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerleave', onPointerLeave);
+    if (canvas) { canvas.remove(); canvas.width = canvas.height = 1; }
+    if (plate) plate.width = plate.height = 1;
+    canvas = null;
+    plate = null;
+    ctx = null;
+  }
+
+  const onVis = () => { if (document.hidden) stop(); else sync(); };
+  document.addEventListener('visibilitychange', onVis);
+  reduced.addEventListener('change', onVis);
+
+  return {
+    setBackdrop(url, id) {
+      if (disposed || !url || !id) return;
+      const img = new Image();
+      img.onload = () => {
+        if (disposed) return;
+        backdropCache.set(id, img);
+        if (id === sceneId && plate) { bake(); if (active) draw(0.016); }
+      };
+      img.src = url;
+    },
+    setCraftsAtlas(url) {
+      if (disposed || !url || craftsAtlasImg?.src === url) return;
+      const img = new Image();
+      craftsAtlasImg = img;
+      img.onload = () => {
+        if (disposed || craftsAtlasImg !== img) return;
+        craftPoses = bakeCraftPoses(img);
+        if (active) draw(0.016);
+      };
+      img.src = url;
+    },
+    setMonolithsAtlas(url) {
+      if (disposed || !url || monolithsAtlasImg?.src === url) return;
+      const img = new Image();
+      monolithsAtlasImg = img;
+      img.onload = () => {
+        if (disposed || monolithsAtlasImg !== img) return;
+        monolithSprites = bakeMonolithSprites(img);
+        if (active) draw(0.016);
+      };
+      img.src = url;
+    },
+    setScene(id) {
+      if (!sceneList.some(s => s.id === id) || sceneId === id) return;
+      sceneId = id;
+      if (plate) bake();
+      if (active) draw(0.016);
+    },
+    setDroneCount(count) {
+      droneCount = clamp(Math.round(Number(count) || 16), 6, 36);
+      syncCrafts();
+    },
+    setMouseGravity(enabled) {
+      mouseGravity = enabled !== false;
+      if (!mouseGravity) pointer.active = false;
+    },
+    feedTokens(tier = 'neon', count = 6) {
+      if (disposed || !active) return false;
+      spawnCrystals(tier, clamp(Math.round(count), 1, 12));
+      return true;
+    },
+    consumeTokenUsage(usage) {
+      if (disposed || !usage?.events?.length) return;
+      const perCrystal = usage.tokensPerCrystal || 40000;
+      for (const ev of usage.events) {
+        const tier = TIER_SPEC[ev.tier] ? ev.tier : 'other';
+        const turnTokens = ev.tokens || 0;
+        tokenRemainder[tier] = (tokenRemainder[tier] || 0) + turnTokens;
+        let count = Math.floor(tokenRemainder[tier] / perCrystal);
+        if (count > 0) {
+          tokenRemainder[tier] %= perCrystal;
+        } else if (turnTokens >= 1200) {
+          // Always give visible feedback for any real model turn
+          count = 1;
+        }
+        count = Math.min(6, count);
+        if (count > 0 && shouldRun()) spawnCrystals(tier, count);
+        if (shouldRun() && ev.cacheRatio >= 0.5) {
+          const pct = Math.round(Math.min(1, ev.cacheRatio) * 100);
+          addShockwave(0.64, 0.44, [130, 232, 255], 0.46, 2.8, `❄️ Cache Aegis ${pct}%`);
+        }
+      }
+    },
+    triggerCacheShield(ratio = 0.88) {
+      if (disposed || !active) return false;
+      const pct = Math.round(clamp(ratio, 0, 1) * 100);
+      addShockwave(0.64, 0.44, [130, 232, 255], 0.48, 3.0, `❄️ Cache Aegis ${pct}%`);
+      addShockwave(0.64, 0.44, [186, 246, 255], 0.34, 1.6);
+      return true;
+    },
+    triggerGravityPulse() {
+      if (disposed || !active) return false;
+      const pal = currentScene().palette;
+      addShockwave(0.64, 0.44, pal.coreA, 0.72, 3.2, '🌊 Gravity Pulse');
+      addShockwave(0.64, 0.44, pal.coreB, 0.56, 2.0);
+      for (const c of crafts) {
+        if (c.kind === 'whale') continue;
+        const ang = Math.atan2(c.y - 0.44, c.x - 0.64);
+        c.vx += Math.cos(ang) * 0.14;
+        c.vy += Math.sin(ang) * 0.14;
+        c.boostUntil = time + 1.2;
+      }
+      return true;
+    },
+    triggerGravityFlip() {
+      if (disposed || !active) return false;
+      flipUntil = time + 3.6;
+      const pal = currentScene().palette;
+      addShockwave(0.64, 0.44, pal.coreB, 0.44, 2.4, '🔄 Gravity Reversed');
+      return true;
+    },
+    setActive(value, animate = true) {
+      if (disposed) return;
+      const changed = active !== value || motion !== animate;
+      active = value;
+      motion = animate;
+      if (!active) { release(); return; }
+      ensure();
+      if (changed) sync();
+    },
+    getDiagnostics: () => ({
+      active, sceneId, motion, running: timer !== null,
+      backdropReady: backdropCache.has(sceneId),
+      craftsReady: Boolean(craftPoses),
+      monolithsReady: Boolean(monolithSprites),
+      fpsLimit: fps, frames,
+      craftCount: crafts.length, activeCrystals: crystals.length,
+      averageDrawMs: frames ? Number((drawTime / frames).toFixed(3)) : 0,
+      canvasWidth: canvas?.width || 0, canvasHeight: canvas?.height || 0
+    }),
+    dispose() {
+      disposed = true;
+      active = false;
+      release();
+      backdropCache.clear();
+      craftPoses = null;
+      monolithSprites = null;
+      document.removeEventListener('visibilitychange', onVis);
+      reduced.removeEventListener('change', onVis);
+    }
+  };
+},
+  [{"id":"obsidian-core","name":"黑曜奇點","file":"zerog-obsidian.jpg","description":"深空黑洞引力環與玄武岩晶柱，星海巨鯨與光鰩在失重空間巡航。","preview":"radial-gradient(circle at 65% 38%, rgba(56,225,255,.45), rgba(124,77,255,.26) 42%, #060916 82%)","palette":{"bgTop":"#060a18","bgMid":"#0b1229","bgBot":"#040610","coreA":[56,225,255],"coreB":[139,92,246],"nebulaA":"rgba(56,225,255,.14)","nebulaB":"rgba(139,92,246,.12)"}},{"id":"celestial-prism","name":"極晝稜鏡","file":"zerog-prism.jpg","description":"冰藍石英聖殿與玫金折射光霧，優雅安靜的藍寶石深空。","preview":"radial-gradient(circle at 42% 35%, rgba(125,232,255,.48), rgba(244,143,190,.28) 46%, #0b1628 85%)","palette":{"bgTop":"#091526","bgMid":"#12213b","bgBot":"#070e1c","coreA":[132,235,255],"coreB":[244,143,190],"nebulaA":"rgba(132,235,255,.14)","nebulaB":"rgba(244,143,190,.12)"}},{"id":"solar-forge","name":"日冕浮爐","file":"zerog-solar.jpg","description":"日蝕熔金光弧與懸浮黑曜石環，沉穩的黑金奢華氣氛。","preview":"radial-gradient(circle at 58% 45%, rgba(255,194,77,.46), rgba(236,92,118,.26) 45%, #120b10 85%)","palette":{"bgTop":"#140c10","bgMid":"#1f1218","bgBot":"#0b060a","coreA":[255,196,86],"coreB":[236,92,128],"nebulaA":"rgba(255,186,74,.14)","nebulaB":"rgba(232,84,126,.12)"}},{"id":"emerald-nexus","name":"翠玉星門","file":"zerog-emerald.jpg","description":"深淵青玉遺跡與懸浮光霧，像深夜的未來植物星殿。","preview":"radial-gradient(circle at 50% 42%, rgba(72,240,185,.44), rgba(45,182,226,.24) 48%, #041317 85%)","palette":{"bgTop":"#041216","bgMid":"#072229","bgBot":"#030b0f","coreA":[72,240,185],"coreB":[56,198,240],"nebulaA":"rgba(72,240,185,.14)","nebulaB":"rgba(48,186,232,.12)"}}],
+  function createAuroraRainLayer(container, scenes = []) {
+  const fps = 24;
+  const maxWidth = 1920;
+  const maxHeight = 1200;
+  const tau = Math.PI * 2;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const fallbackScenes = [{
+    id: 'polar-cyan',
+    palette: {
+      skyTop: '#030916', skyBot: '#071426',
+      ribbons: ['34,230,192', '56,189,248', '139,92,246'],
+      bokeh: ['120,240,220', '130,190,255', '196,160,255']
+    }
+  }];
+  const sceneList = Array.isArray(scenes) && scenes.length ? scenes : fallbackScenes;
+
+  let active = false;
+  let motion = true;
+  let disposed = false;
+  let sceneId = sceneList[0].id;
+  let rainDensity = 72;
+  let canvas = null;
+  let plate = null;
+  let auroraBuf = null;
+  let auroraCtx = null;
+  let ctx = null;
+  let observer = null;
+  let timer = null;
+  let lastTick = 0;
+  let time = 0;
+  let frames = 0;
+  let drawTime = 0;
+  let surgeIntensity = 0;
+  let seed = 88217;
+  const backdropCache = new Map();
+
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const currentScene = () => sceneList.find(s => s.id === sceneId) || sceneList[0];
+
+  // Falling rain streaks outside the window (3 depth planes)
+  let streaks = [];
+  // Physical 3D glass water drops resting & sliding down the window pane
+  let glassDrops = [];
+  // Tiny beaded droplets left behind in the wake of sliding hero drops
+  const trailBeads = [];
+
+  function makeStreak(randomY = true) {
+    const depth = rand(); // 0 = far mist, 1 = close foreground heavy streak
+    return {
+      x: rand() * 1.15 - 0.05,
+      y: randomY ? rand() : -0.08 - rand() * 0.18,
+      depth,
+      len: 0.028 + depth * 0.068,
+      speed: 0.85 + depth * 1.15,
+      width: 0.65 + depth * 1.35,
+      alpha: 0.11 + depth * 0.24
+    };
+  }
+
+  function makeGlassDrop(randomY = true, heroBias = false) {
+    const hero = heroBias || rand() < 0.28;
+    const r = hero ? (5.2 + rand() * 5.8) : (2.2 + rand() * 3.4);
+    return {
+      x: 0.03 + rand() * 0.94,
+      y: randomY ? rand() : (-0.02 - rand() * 0.08),
+      r,
+      hero,
+      vy: 0,
+      vx: 0,
+      wigglePhase: rand() * tau,
+      stickTimer: hero ? (rand() * 1.8) : (2.5 + rand() * 8.0),
+      beadDist: 0,
+      stretch: 1.0
+    };
+  }
+
+  function syncRainCounts() {
+    const targetStreaks = Math.round(rainDensity * 2.1);
+    while (streaks.length < targetStreaks) streaks.push(makeStreak(true));
+    if (streaks.length > targetStreaks) streaks.length = targetStreaks;
+
+    const targetDrops = Math.round(clamp(rainDensity * 0.78, 0, 96));
+    while (glassDrops.length < targetDrops) glassDrops.push(makeGlassDrop(true));
+    if (glassDrops.length > targetDrops) glassDrops.length = targetDrops;
+  }
+  syncRainCounts();
+
+  function bake() {
+    if (!plate) return;
+    const c = plate.getContext('2d');
+    const w = plate.width;
+    const h = plate.height;
+    const pal = currentScene().palette;
+
+    const sky = c.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, pal.skyTop);
+    sky.addColorStop(1, pal.skyBot);
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, h);
+
+    const img = backdropCache.get(sceneId);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const iw = img.naturalWidth * scale;
+      const ih = img.naturalHeight * scale;
+      c.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+      c.fillStyle = 'rgba(3,6,14,0.12)';
+      c.fillRect(0, 0, w, h);
+    }
+
+    const vig = c.createRadialGradient(w * 0.5, h * 0.44, h * 0.24, w * 0.5, h * 0.44, w * 0.86);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(2,5,14,0.42)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, w, h);
+  }
+
+  // Render silky continuous aurora ribbons on a tiny 160x90 offscreen buffer,
+  // then hardware-bilinear-upscale with 'screen' blend -> 100% smooth liquid silk, ZERO stripes!
+  function drawSilkyAurora(w, h, pal) {
+    if (!auroraCtx) return;
+    const aw = auroraBuf.width;
+    const ah = auroraBuf.height;
+    auroraCtx.clearRect(0, 0, aw, ah);
+    auroraCtx.globalCompositeOperation = 'lighter';
+
+    const boost = 1 + surgeIntensity * 0.75;
+    for (let layer = 0; layer < 3; layer++) {
+      const rgbA = pal.ribbons[layer % pal.ribbons.length];
+      const rgbB = pal.ribbons[(layer + 1) % pal.ribbons.length];
+      const baseY = ah * (0.18 + layer * 0.09);
+      const curtainH = ah * (0.30 + layer * 0.06);
+      const spd = 0.24 + layer * 0.09;
+
+      // Smooth flowing closed ribbon polygon
+      auroraCtx.beginPath();
+      const pts = 18;
+      const topPts = [];
+      const botPts = [];
+      for (let i = 0; i <= pts; i++) {
+        const u = i / pts;
+        const x = u * aw;
+        const ridge = Math.sin(u * 4.2 + time * spd + layer * 2.3) * ah * 0.075
+          + Math.sin(u * 8.6 - time * spd * 0.65 + layer * 1.1) * ah * 0.032;
+        const swell = 0.65 + 0.35 * Math.sin(u * 3.14159) * (0.7 + 0.3 * Math.cos(u * 6.0 - time * 0.4 + layer));
+        topPts.push([x, baseY + ridge - curtainH * 0.45 * swell]);
+        botPts.push([x, baseY + ridge + curtainH * 0.55 * swell]);
+      }
+
+      auroraCtx.moveTo(topPts[0][0], topPts[0][1]);
+      for (let i = 1; i < topPts.length; i++) {
+        const prev = topPts[i - 1], cur = topPts[i];
+        auroraCtx.quadraticCurveTo(prev[0], prev[1], (prev[0] + cur[0]) * 0.5, (prev[1] + cur[1]) * 0.5);
+      }
+      auroraCtx.lineTo(topPts[pts][0], topPts[pts][1]);
+      auroraCtx.lineTo(botPts[pts][0], botPts[pts][1]);
+      for (let i = pts - 1; i >= 0; i--) {
+        const next = botPts[i + 1], cur = botPts[i];
+        auroraCtx.quadraticCurveTo(next[0], next[1], (next[0] + cur[0]) * 0.5, (next[1] + cur[1]) * 0.5);
+      }
+      auroraCtx.closePath();
+
+      const grad = auroraCtx.createLinearGradient(0, baseY - curtainH * 0.5, 0, baseY + curtainH * 0.65);
+      const peakA = clamp((0.15 - layer * 0.025) * boost, 0.06, 0.36);
+      grad.addColorStop(0, `rgba(${rgbB},0)`);
+      grad.addColorStop(0.28, `rgba(${rgbB},${(peakA * 0.48).toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(${rgbA},${peakA.toFixed(3)})`);
+      grad.addColorStop(0.92, `rgba(${rgbA},${(peakA * 0.35).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${rgbA},0)`);
+      auroraCtx.fillStyle = grad;
+      auroraCtx.fill();
+
+      // Soft drifting luminous knots along the lower aurora curtain edge
+      for (let k = 0; k < 3; k++) {
+        const u = ((0.18 + k * 0.32 + Math.sin(time * 0.14 + k * 2 + layer) * 0.12) + 1) % 1;
+        const kx = u * aw;
+        const ky = baseY + Math.sin(u * 4.2 + time * spd + layer * 2.3) * ah * 0.075 + curtainH * 0.15;
+        const kr = aw * (0.14 + 0.05 * Math.sin(time * 0.5 + k + layer));
+        const kg = auroraCtx.createRadialGradient(kx, ky, 0, kx, ky, kr);
+        kg.addColorStop(0, `rgba(${rgbA},${(0.14 * boost).toFixed(3)})`);
+        kg.addColorStop(1, `rgba(${rgbA},0)`);
+        auroraCtx.fillStyle = kg;
+        auroraCtx.fillRect(kx - kr, ky - kr, kr * 2, kr * 2);
+      }
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = 0.88;
+    ctx.drawImage(auroraBuf, 0, 0, w, h * 0.78);
+    ctx.restore();
+  }
+
+  // Render pouring diagonal rain streaks outside the glass
+  function drawFallingRain(w, h, pal, dt) {
+    if (!streaks.length) return;
+    const windSlant = -0.14; // subtle wind angle blowing right-to-left
+    const tint = pal.bokeh[1] || '175,220,255';
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const s of streaks) {
+      s.y += s.speed * dt;
+      s.x += s.speed * windSlant * dt;
+      if (s.y > 1.08 || s.x < -0.12) {
+        Object.assign(s, makeStreak(false));
+      }
+      const x1 = s.x * w;
+      const y1 = s.y * h;
+      const dx = s.len * h * windSlant;
+      const dy = s.len * h;
+      const x0 = x1 - dx;
+      const y0 = y1 - dy;
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, `rgba(${tint},0)`);
+      g.addColorStop(0.65, `rgba(218,240,255,${(s.alpha * 0.65).toFixed(3)})`);
+      g.addColorStop(1, `rgba(245,252,255,${s.alpha.toFixed(3)})`);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = s.width;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Draw one realistic 3D optical-refraction glass droplet using the baked photo plate!
+  function paintGlassDrop(x, y, r, stretch, pal) {
+    const rx = r * 0.86;
+    const ry = r * (1.08 * stretch);
+
+    // 1. Soft dark contact shadow directly underneath the water drop (creates instant 3D physical glass feel)
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x + r * 0.14, y + r * 0.28, rx * 1.02, ry * 0.96, 0, 0, tau);
+    ctx.fillStyle = 'rgba(0, 3, 10, 0.44)';
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Optical inverted background refraction clipped inside teardrop silhouette
+    ctx.save();
+    ctx.beginPath();
+    if (stretch > 1.08) {
+      // Teardrop shape when sliding
+      ctx.moveTo(x, y - ry * 1.15);
+      ctx.bezierCurveTo(x + rx * 0.95, y - ry * 0.25, x + rx * 1.12, y + ry * 0.72, x, y + ry);
+      ctx.bezierCurveTo(x - rx * 1.12, y + ry * 0.72, x - rx * 0.95, y - ry * 0.25, x, y - ry * 1.15);
+    } else {
+      ctx.ellipse(x, y, rx, ry, 0, 0, tau);
+    }
+    ctx.closePath();
+    ctx.clip();
+
+    // Sample a zoomed, vertically-inverted patch from the background plate (real spherical lens optics!)
+    const sw = Math.max(8, Math.min(plate.width, rx * 3.8));
+    const sh = Math.max(8, Math.min(plate.height, ry * 3.8));
+    const sx = clamp(x - sw * 0.5, 0, Math.max(0, plate.width - sw));
+    const sy = clamp(y - sh * 0.5, 0, Math.max(0, plate.height - sh));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, -1);
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(plate, sx, sy, sw, sh, -rx * 1.1, -ry * 1.1, rx * 2.2, ry * 2.2);
+    ctx.restore();
+
+    // Internal dome shading (subtle dark upper rim + glowing lower caustic bounce light)
+    const dome = ctx.createRadialGradient(x, y + ry * 0.38, r * 0.08, x, y, Math.max(rx, ry) * 1.15);
+    const caustic = pal.bokeh[0] || '180,235,255';
+    dome.addColorStop(0, `rgba(${caustic}, 0.42)`);
+    dome.addColorStop(0.45, 'rgba(255, 255, 255, 0.05)');
+    dome.addColorStop(0.84, 'rgba(8, 16, 32, 0.34)');
+    dome.addColorStop(1, 'rgba(220, 242, 255, 0.32)');
+    ctx.fillStyle = dome;
+    ctx.fillRect(x - rx * 1.2, y - ry * 1.3, rx * 2.4, ry * 2.5);
+
+    // Lower bright refracted caustic crescent
+    ctx.strokeStyle = 'rgba(235, 248, 255, 0.62)';
+    ctx.lineWidth = Math.max(0.8, r * 0.14);
+    ctx.beginPath();
+    ctx.arc(x, y + ry * 0.05, rx * 0.78, 0.25 * Math.PI, 0.75 * Math.PI);
+    ctx.stroke();
+
+    // Crisp tiny top-left window specular glint
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.beginPath();
+    ctx.ellipse(x - rx * 0.32, y - ry * 0.34, Math.max(0.7, r * 0.18), Math.max(0.55, r * 0.12), -0.5, 0, tau);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGlassDroplets(w, h, pal, dt) {
+    const unit = clamp(Math.min(w, h) / 960, 0.65, 1.35);
+
+    // Fade & draw tiny beaded wake droplets left behind by sliding hero drops
+    for (let i = trailBeads.length - 1; i >= 0; i--) {
+      const b = trailBeads[i];
+      b.age += dt;
+      if (b.age > b.life) { trailBeads.splice(i, 1); continue; }
+      const alpha = Math.min(1, (b.life - b.age) / 3.0);
+      const bx = b.x * w;
+      const by = b.y * h;
+      const br = b.r * unit;
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.78;
+      ctx.fillStyle = 'rgba(0, 4, 12, 0.32)';
+      ctx.beginPath();
+      ctx.arc(bx + 0.5, by + 0.9, br, 0, tau);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(215, 238, 255, 0.26)';
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, tau);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.beginPath();
+      ctx.arc(bx - br * 0.28, by - br * 0.3, Math.max(0.45, br * 0.28), 0, tau);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Update & paint physical glass drops
+    for (let i = 0; i < glassDrops.length; i++) {
+      const d = glassDrops[i];
+      // Slow condensation growth
+      d.r = Math.min(12.5, d.r + dt * (d.hero ? 0.08 : 0.035));
+      d.stickTimer -= dt;
+
+      if (d.stickTimer <= 0 && (d.hero || d.r > 5.8)) {
+        // Gravity overcomes glass surface tension -> viscous slip!
+        const targetVy = (0.045 + (d.r / 12) * 0.19) * (0.75 + 0.25 * Math.sin(time * 5.2 + d.wigglePhase));
+        d.vy += (targetVy - d.vy) * Math.min(1, dt * 6);
+        // Subtle erratic meandering as drop encounters microscopic dust on glass
+        d.vx = Math.sin(time * 3.8 + d.wigglePhase + d.y * 18) * 0.012;
+        const dy = d.vy * dt;
+        const dx = d.vx * dt;
+        d.y += dy;
+        d.x = clamp(d.x + dx, 0.02, 0.98);
+        d.stretch = Math.min(1.42, 1.04 + d.vy * 1.9);
+        d.beadDist += dy * h;
+
+        // Leave tiny pinned water beads behind (shedding slight volume)
+        if (d.beadDist > (10 + rand() * 14) * unit && d.r > 4.2) {
+          d.beadDist = 0;
+          d.r = Math.max(3.6, d.r - 0.14);
+          if (trailBeads.length < 180) {
+            trailBeads.push({
+              x: d.x + (rand() - 0.5) * 0.002,
+              y: d.y - (d.r * unit * 0.9) / h,
+              r: 1.1 + rand() * 1.5,
+              age: 0,
+              life: 6 + rand() * 6
+            });
+          }
+        }
+
+        // Occasional viscous pause on glass
+        if (rand() < 0.018) {
+          d.stickTimer = 0.35 + rand() * 1.1;
+          d.vy *= 0.2;
+        }
+
+        // Coalesce with smaller drops in its path!
+        for (let j = 0; j < glassDrops.length; j++) {
+          if (i === j) continue;
+          const o = glassDrops[j];
+          const dist = Math.hypot((d.x - o.x) * w, (d.y - o.y) * h);
+          if (dist < (d.r + o.r) * unit * 0.85 && d.r >= o.r) {
+            d.r = Math.min(13.0, Math.hypot(d.r, o.r * 0.72));
+            d.vy = Math.min(0.32, d.vy + 0.04);
+            Object.assign(o, makeGlassDrop(false, false));
+          }
+        }
+      } else {
+        d.vy *= Math.max(0, 1 - dt * 8);
+        d.stretch += (1.0 - d.stretch) * Math.min(1, dt * 6);
+      }
+
+      if (d.y > 1.06) {
+        Object.assign(d, makeGlassDrop(false, d.hero));
+        continue;
+      }
+
+      paintGlassDrop(d.x * w, d.y * h, d.r * unit, d.stretch, pal);
+    }
+  }
+
+  function resize() {
+    if (!canvas) return;
+    const bounds = container.getBoundingClientRect();
+    const scale = Math.min(1, maxWidth / Math.max(1, bounds.width), maxHeight / Math.max(1, bounds.height));
+    const w = Math.max(1, Math.round(bounds.width * scale));
+    const h = Math.max(1, Math.round(bounds.height * scale));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = plate.width = w;
+      canvas.height = plate.height = h;
+      bake();
+    }
+  }
+
+  function ensure() {
+    if (canvas) return;
+    canvas = document.createElement('canvas');
+    canvas.dataset.agAurora = '';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+    plate = document.createElement('canvas');
+    auroraBuf = document.createElement('canvas');
+    auroraBuf.width = 160;
+    auroraBuf.height = 90;
+    auroraCtx = auroraBuf.getContext('2d');
+    ctx = canvas.getContext('2d', { alpha: false });
+    container.append(canvas);
+    resize();
+    bake();
+    observer = new ResizeObserver(() => {
+      if (active && !document.hidden) { resize(); draw(0.016); }
+    });
+    observer.observe(container);
+  }
+
+  function draw(dt = 0.04) {
+    if (!active || disposed || !ctx) return;
+    const start = performance.now();
+    const w = canvas.width;
+    const h = canvas.height;
+    const pal = currentScene().palette;
+
+    if (surgeIntensity > 0) surgeIntensity = Math.max(0, surgeIntensity - dt * 0.42);
+
+    ctx.globalAlpha = 1;
+    ctx.drawImage(plate, 0, 0);
+    drawSilkyAurora(w, h, pal);
+    drawFallingRain(w, h, pal, dt);
+    drawGlassDroplets(w, h, pal, dt);
+
+    frames++;
+    drawTime += performance.now() - start;
+  }
+
+  function stop() { clearTimeout(timer); timer = null; lastTick = 0; }
+  function shouldRun() { return active && motion && !document.hidden && !reduced.matches && !disposed; }
+  function tick() {
+    timer = null;
+    if (!shouldRun()) return;
+    const now = performance.now();
+    const dt = lastTick ? Math.min(0.12, (now - lastTick) / 1000) : 1 / fps;
+    lastTick = now;
+    time += dt;
+    draw(dt);
+    timer = setTimeout(tick, 1000 / fps);
+  }
+  function sync() {
+    stop();
+    if (!active || disposed) return;
+    resize();
+    draw(0.016);
+    if (shouldRun()) timer = setTimeout(tick, 1000 / fps);
+  }
+  function release() {
+    stop();
+    observer?.disconnect();
+    observer = null;
+    trailBeads.length = 0;
+    if (canvas) { canvas.remove(); canvas.width = canvas.height = 1; }
+    if (plate) plate.width = plate.height = 1;
+    if (auroraBuf) auroraBuf.width = auroraBuf.height = 1;
+    canvas = null;
+    plate = null;
+    auroraBuf = null;
+    auroraCtx = null;
+    ctx = null;
+  }
+
+  const onVis = () => { if (document.hidden) stop(); else sync(); };
+  document.addEventListener('visibilitychange', onVis);
+  reduced.addEventListener('change', onVis);
+
+  return {
+    setBackdrop(url, id) {
+      if (disposed || !url || !id) return;
+      const img = new Image();
+      img.onload = () => {
+        if (disposed) return;
+        backdropCache.set(id, img);
+        if (id === sceneId && plate) { bake(); if (active) draw(0.016); }
+      };
+      img.src = url;
+    },
+    setScene(id) {
+      if (!sceneList.some(s => s.id === id) || sceneId === id) return;
+      sceneId = id;
+      if (plate) bake();
+      if (active) draw(0.016);
+    },
+    setRainDensity(count) {
+      rainDensity = clamp(Math.round(Number(count) || 72), 0, 120);
+      syncRainCounts();
+    },
+    pulseAurora(strength = 1) {
+      surgeIntensity = Math.min(1.5, surgeIntensity + strength * 0.9);
+    },
+    setActive(value, animate = true) {
+      if (disposed) return;
+      const changed = active !== value || motion !== animate;
+      active = value;
+      motion = animate;
+      if (!active) { release(); return; }
+      ensure();
+      if (changed) sync();
+    },
+    getDiagnostics: () => ({
+      active, sceneId, motion, running: timer !== null,
+      backdropReady: backdropCache.has(sceneId),
+      fpsLimit: fps, frames,
+      rainStreaks: streaks.length,
+      glassDrops: glassDrops.length,
+      trailBeads: trailBeads.length,
+      averageDrawMs: frames ? Number((drawTime / frames).toFixed(3)) : 0,
+      canvasWidth: canvas?.width || 0, canvasHeight: canvas?.height || 0
+    }),
+    dispose() {
+      disposed = true;
+      active = false;
+      release();
+      backdropCache.clear();
+      document.removeEventListener('visibilitychange', onVis);
+      reduced.removeEventListener('change', onVis);
+    }
+  };
+},
+  [{"id":"polar-cyan","name":"極地青光","backdropFile":"aurora-polar.png","description":"北歐極夜峽灣與流動極光幕，配細密玻璃微雨。","preview":"linear-gradient(155deg,#04111d 10%,#20c997 48%,#4c6ef5 75%,#050914)","palette":{"skyTop":"#030916","skyBot":"#071426","ribbons":["34,230,192","56,189,248","139,92,246"],"bokeh":["120,240,220","130,190,255","196,160,255"]}},{"id":"cyber-rose","name":"東京賽博","backdropFile":"aurora-cyber.png","description":"雨夜東京高樓散景與霓虹極光，像高空觀景落地窗。","preview":"linear-gradient(155deg,#12071b 10%,#f06595 48%,#38bdf8 78%,#070914)","palette":{"skyTop":"#0d0618","skyBot":"#150d26","ribbons":["244,114,182","168,85,247","56,189,248"],"bokeh":["255,154,205","125,211,252","216,180,254"]}},{"id":"kyoto-jade","name":"京都翠雨","backdropFile":"aurora-kyoto.png","description":"深夜竹林水庭與微亮石燈籠，安靜沉穩最耐看。","preview":"linear-gradient(155deg,#061312 10%,#40c9a2 48%,#2b8a9c 78%,#040c0f)","palette":{"skyTop":"#040e10","skyBot":"#081c1d","ribbons":["72,218,176","54,182,196","164,230,192"],"bokeh":["134,239,198","118,214,226","214,245,220"]}},{"id":"solar-dusk","name":"日落星嵐","backdropFile":"aurora-solar.png","description":"冰島黑沙灘海蝕柱與磁暴黃昏，溫潤琥珀紫光。","preview":"linear-gradient(155deg,#180b12 10%,#f59e0b 45%,#a855f7 78%,#090612)","palette":{"skyTop":"#130812","skyBot":"#1c1022","ribbons":["251,191,36","244,114,182","147,102,255"],"bokeh":["253,210,118","249,154,196","186,158,255"]}}]
+);
+
+  </script>
+  <script>
+    (function wireDemo() {
+      let total = 0, totalInput = 0, totalCache = 0;
+      const byModel = { neon: 0, hydrogen: 0, flash: 0, other: 0 };
+      function emit(tier, model, tokens, cacheRatio) {
+        total += tokens;
+        totalInput += Math.round(tokens * 0.85);
+        totalCache += Math.round(tokens * 0.85 * cacheRatio);
+        byModel[tier] += tokens;
+        window.__agGlassPanel?.receiveTokenUsage({
+          totalTokens: total,
+          totalInput,
+          totalCacheRead: totalCache,
+          overallCacheRatio: totalInput ? totalCache / totalInput : 0,
+          byModel: { ...byModel },
+          tokensPerCrystal: 8000,
+          events: [{ tier, model, tokens, cacheRatio }]
+        });
+      }
+      document.getElementById('sim-neon').onclick = () => emit('neon', 'gemini-4-neon-high', 24000, 0.88);
+      document.getElementById('sim-hyd').onclick = () => emit('hydrogen', 'gemini-4-hydrogen-tiered-high', 16000, 0.62);
+      document.getElementById('sim-flash').onclick = () => emit('flash', 'gemini-3.8-flash-medium', 16000, 0.35);
+    })();
+  </script>
+</body>
+</html>

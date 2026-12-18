@@ -1,0 +1,180 @@
+/* Scoped exclusively to html[data-ag-glass]. Cleanly removable on restore. */
+html[data-ag-glass] {
+  color-scheme: var(--ag-scheme) !important;
+  background: transparent !important;
+  --ag-frost-film: linear-gradient(150deg, light-dark(#ffffff64, #dcf4ff14), transparent 86%);
+  --ag-frost-card: color-mix(in srgb, var(--ag-menu) 62%, var(--ag-card));
+  --ag-frost-composer: color-mix(in srgb, var(--ag-menu) 58%, var(--ag-composer));
+  --ag-frost-float: color-mix(in srgb, var(--ag-menu) 86%, var(--ag-float-card));
+  --ag-frost-control: color-mix(in srgb, var(--ag-menu) 74%, var(--ag-hover));
+  --ag-frost-hover: color-mix(in srgb, var(--ag-frost-control) 88%, var(--ag-primary));
+  --ag-frost-selected: color-mix(in srgb, var(--ag-frost-control) 80%, var(--ag-focus));
+  --ag-frost-border: light-dark(#1a283c28, #d8eeff28);
+  --ag-frost-selected-border: color-mix(in srgb, var(--ag-focus) 68%, transparent);
+  --ag-frost-card-shadow: inset 0 0 0 1px var(--ag-frost-border), 0 6px 20px var(--ag-shadow);
+  --ag-frost-blur: blur(18px) saturate(118%);
+
+  /* Real Antigravity Desktop CSS custom properties */
+  --background: transparent !important;
+  --content: transparent !important;
+  --shell: transparent !important;
+  --shell-canvas: transparent !important;
+  --sidebar: var(--ag-sidebar) !important;
+  --color-sidebar: var(--ag-sidebar) !important;
+  --sidebar-background: var(--ag-sidebar) !important;
+  --card: var(--ag-card) !important;
+  --card-border: var(--ag-stroke) !important;
+  --border: var(--ag-stroke) !important;
+  --color-border: var(--ag-stroke) !important;
+  --glass: var(--ag-card) !important;
+  --glass-border: var(--ag-stroke) !important;
+  --glass-highlight: var(--ag-gleam) !important;
+  --popover: var(--ag-menu) !important;
+  --onyx-frame: var(--ag-soft) !important;
+  --onyx-well: var(--ag-card) !important;
+  --onyx-raised: var(--ag-composer) !important;
+  --onyx-selected: var(--ag-selected) !important;
+  --foreground: var(--ag-primary) !important;
+  --color-foreground: var(--ag-primary) !important;
+  --secondary-foreground: var(--ag-secondary) !important;
+  --muted-foreground: var(--ag-muted) !important;
+  --color-muted-foreground: var(--ag-muted) !important;
+  --link: var(--ag-link) !important;
+  --success: var(--ag-success) !important;
+  --warning: var(--ag-warning) !important;
+  --error: var(--ag-danger) !important;
+
+  /* Additional VS Code / Tailwind fallbacks */
+  --color-background: transparent !important;
+  --color-surface: transparent !important;
+  --color-surface-primary: transparent !important;
+  --color-surface-secondary: var(--ag-soft) !important;
+  --color-surface-card: var(--ag-card) !important;
+  --color-surface-elevated: var(--ag-menu) !important;
+  --vscode-editor-background: transparent !important;
+  --vscode-sideBar-background: var(--ag-sidebar) !important;
+  --vscode-panel-background: var(--ag-main) !important;
+}
+
+html[data-ag-glass] body {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: var(--ag-primary) !important;
+  text-shadow: var(--ag-text-shadow);
+  isolation: isolate;
+}
+
+html[data-ag-glass] #ag-glass-background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Real Antigravity outer layout surfaces */
+html[data-ag-glass] .agy-shell,
+html[data-ag-glass] .agy-inset-shell {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html[data-ag-glass] [role='navigation'].bg-sidebar {
+  background: var(--ag-sidebar) !important;
+  background-color: var(--ag-sidebar) !important;
+  border-right: 1px solid var(--ag-stroke) !important;
+}
+
+/* Avoid double-painting sticky sidebar section rows */
+html[data-ag-glass] [data-sidebar-section-drop-id].bg-sidebar {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html[data-ag-glass] [data-main-content-body='true'] {
+  background: var(--ag-main) !important;
+  background-color: var(--ag-main) !important;
+}
+
+html[data-ag-glass] [data-side-panel-body='true'] {
+  background: color-mix(in srgb, var(--ag-main) 88%, var(--ag-card)) !important;
+  border-left: 1px solid var(--ag-stroke) !important;
+}
+
+html[data-ag-glass] [data-testid='tab-file-tree-sidebar'] {
+  background: var(--ag-sidebar) !important;
+}
+
+/* User message bubble */
+html[data-ag-glass] .agy-user-bubble,
+html[data-ag-glass] [data-testid='user-message-bubble'] {
+  background: var(--ag-bubble) !important;
+  box-shadow: inset 0 0 0 1px var(--ag-stroke), inset 0 1px 0 var(--ag-gleam) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+/* Composer input box */
+html[data-ag-glass] .surface-composer {
+  background: transparent !important;
+  box-shadow: var(--ag-frost-card-shadow) !important;
+}
+
+html[data-ag-glass] .surface-composer:focus-within {
+  box-shadow: inset 0 0 0 1px var(--ag-frost-selected-border), var(--ag-frost-card-shadow) !important;
+}
+
+html[data-ag-glass] .surface-composer-card {
+  background: var(--ag-frost-film), var(--ag-frost-composer) !important;
+  backdrop-filter: var(--ag-frost-blur) !important;
+}
+
+/* Adaptive fallback surface tags (used in preview & unknown panels) */
+html[data-ag-glass] [data-ag-glass-layer='root'] {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html[data-ag-glass] [data-ag-glass-layer='main'] {
+  background: var(--ag-main) !important;
+  background-color: var(--ag-main) !important;
+}
+html[data-ag-glass] [data-ag-glass-layer='sidebar'] {
+  background: var(--ag-sidebar) !important;
+  background-color: var(--ag-sidebar) !important;
+  border-right-color: var(--ag-stroke) !important;
+}
+html[data-ag-glass] [data-ag-glass-layer='topbar'] {
+  background: transparent !important;
+  border-bottom-color: var(--ag-stroke) !important;
+}
+html[data-ag-glass] [data-ag-glass-layer='card'] {
+  background: var(--ag-frost-film), var(--ag-frost-card) !important;
+  box-shadow: var(--ag-frost-card-shadow) !important;
+  border-color: var(--ag-frost-border) !important;
+}
+html[data-ag-glass] [data-ag-glass-layer='composer'] {
+  background: var(--ag-frost-film), var(--ag-frost-composer) !important;
+  box-shadow: var(--ag-frost-card-shadow) !important;
+  border-color: var(--ag-frost-border) !important;
+  backdrop-filter: var(--ag-frost-blur) !important;
+}
+
+/* Keep menus, popovers, and dialogs readable with frosted backdrop */
+html[data-ag-glass] :is([role='menu'], [role='listbox'], [role='dialog'], [data-slot='popover-content']) {
+  background: var(--ag-frost-film), var(--ag-frost-float) !important;
+  backdrop-filter: var(--ag-frost-blur) !important;
+  box-shadow: var(--ag-frost-card-shadow), 0 18px 48px var(--ag-shadow) !important;
+}
+
+html[data-ag-glass] pre,
+html[data-ag-glass] code {
+  text-shadow: none !important;
+}
+
+html[data-ag-glass] pre {
+  border: 1px solid var(--ag-stroke);
+  border-radius: 10px;
+}
+
+html[data-ag-glass] ::selection {
+  background: var(--ag-selected);
+}
