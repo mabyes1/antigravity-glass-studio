@@ -4,7 +4,25 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md)
 
+![Antigravity Glass Studio — Zero-G Obsidian Singularity & Studio Panel](docs/images/zerog-sanctuary.png)
+
+*Zero-G Orbital Sanctuary (Obsidian Singularity) with 3D PBR biomech crafts, floating parallax monoliths, live Token Energy Crystals, Quota HUD, and the interactive Studio panel.*
+
 Inspired by [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) and engineered specifically for **Antigravity Desktop (Windows x64)**. It attaches via standard loopback Chrome DevTools Protocol (`--remote-debugging-port`) without modifying `Antigravity.exe` or `app.asar`.
+
+---
+
+## Showcase
+
+### Aurora Rain Observatory — Optical Raindrop Refraction & Scene-Adaptive Glass
+![Tokyo Cyber Rain Observatory with plum-rose harmonized Studio Panel](docs/images/aurora-cyber-rain.png)
+
+*Tokyo Cyber Rain: silky zero-banding aurora ribbons, multi-depth falling rain streaks, inverted-lens optical raindrops, and the Studio panel automatically harmonized in plum-rose glass.*
+
+### Immersive Fullscreen Worlds
+| Zero-G · Solar Forge (Molten Gold) | Aurora Rain · Kyoto Bamboo Garden (Emerald Jade) |
+| :---: | :---: |
+| ![Zero-G Solar Forge](docs/images/zerog-solar.png) | ![Aurora Rain Kyoto Jade](docs/images/aurora-kyoto-rain.png) |
 
 ---
 

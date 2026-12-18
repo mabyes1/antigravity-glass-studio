@@ -30,60 +30,73 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Antigravity Glass Studio — 互動預覽</title>
+<title>Antigravity Glass Studio — Interactive Preview</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font: 14px/1.6 "Segoe UI", "Microsoft JhengHei", sans-serif; background: #0f131a; color: #eef2f7; overflow: hidden; }
-  .shell { display: flex; height: 100%; background: #10141c; }
-  .sidebar { width: 256px; border-right: 1px solid rgba(255,255,255,.1); padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; background: #141923; }
-  .brand { font-weight: 700; letter-spacing: .6px; font-size: 13px; padding: 6px 8px; opacity: .92; display: flex; align-items: center; gap: 8px; }
-  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #8b5cf6); box-shadow: 0 0 10px #38bdf8; }
-  .nav-item { padding: 8px 10px; border-radius: 9px; font-size: 12.5px; opacity: .82; cursor: pointer; }
-  .nav-item.active { background: rgba(125,211,252,.14); border: 1px solid rgba(125,211,252,.22); opacity: 1; }
-  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #0f131a; }
-  .topbar { height: 42px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; padding: 0 18px; font-size: 12.5px; opacity: .88; }
-  .chat { flex: 1; overflow-y: auto; padding: 26px clamp(18px, 6vw, 88px); display: flex; flex-direction: column; gap: 18px; }
-  .msg { max-width: 720px; padding: 14px 18px; border-radius: 16px; border: 1px solid rgba(255,255,255,.1); }
-  .msg.user { align-self: flex-end; background: rgba(56,189,248,.16); }
-  .msg.ai { align-self: flex-start; background: rgba(20,26,38,.52); }
+  html, body { margin: 0; height: 100%; font: 14px/1.62 "Segoe UI", "Microsoft JhengHei", sans-serif; background: #070708; color: #f4f7fc; overflow: hidden; }
+  .shell { display: flex; height: 100%; background: #111114; }
+  .sidebar { width: 256px; border-right: 1px solid rgba(255,255,255,.1); padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; background: #111114; }
+  .brand { font-weight: 700; letter-spacing: .5px; font-size: 13px; padding: 6px 8px 10px; opacity: .94; display: flex; align-items: center; gap: 8px; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--ag-float-accent, #38bdf8), var(--ag-focus, #8b5cf6)); box-shadow: 0 0 10px var(--ag-float-shine, #38bdf8); }
+  .section-lbl { font-size: 10.5px; letter-spacing: 1px; opacity: .52; padding: 10px 10px 2px; text-transform: uppercase; }
+  .nav-item { padding: 7px 10px; border-radius: 9px; font-size: 12.5px; opacity: .8; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .nav-item.active { background: var(--ag-selected, rgba(125,211,252,.16)); border: 1px solid var(--ag-stroke, rgba(125,211,252,.24)); opacity: 1; }
+  .sidebar-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ag-stroke, rgba(255,255,255,.1)); display: flex; align-items: center; justify-content: space-between; font-size: 12px; opacity: .78; padding-inline: 8px; }
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #070708; }
+  .topbar { height: 42px; border-bottom: 1px solid var(--ag-stroke, rgba(255,255,255,.08)); display: flex; align-items: center; padding: 0 18px; font-size: 12.5px; opacity: .88; }
+  .chat { flex: 1; overflow-y: auto; padding: 26px clamp(20px, 5vw, 72px); display: flex; flex-direction: column; gap: 16px; }
+  .msg { max-width: 640px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.12)); }
+  .msg.user { align-self: flex-end; background: var(--ag-bubble, rgba(56,189,248,.16)); }
+  .msg.ai { align-self: flex-start; background: var(--ag-card, rgba(20,26,38,.48)); backdrop-filter: blur(12px); }
   .msg h3 { margin: 0 0 6px; font-size: 15px; }
-  .msg p { margin: 0 0 8px; }
+  .msg p { margin: 0 0 8px; font-size: 13.5px; }
   .msg p:last-child { margin-bottom: 0; }
-  .demo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .demo-actions button { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: inherit; cursor: pointer; font-size: 12px; }
-  .demo-actions button:hover { background: rgba(125,211,252,.2); }
-  .composer-wrap { padding: 14px clamp(18px, 6vw, 88px) 22px; }
-  .composer { border-radius: 16px; border: 1px solid rgba(255,255,255,.14); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; background: rgba(18,24,36,.6); }
-  .composer span { opacity: .65; font-size: 13px; }
+  .msg pre { margin: 8px 0 0; padding: 10px 12px; background: rgba(4,8,16,.48); font: 12px/1.55 ui-monospace, Consolas, monospace; overflow-x: auto; }
+  .demo-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .demo-actions button { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.18)); background: var(--ag-hover, rgba(255,255,255,.07)); color: inherit; cursor: pointer; font-size: 12px; }
+  .demo-actions button:hover { background: var(--ag-selected, rgba(125,211,252,.2)); }
+  .composer-wrap { padding: 12px clamp(20px, 5vw, 72px) 20px; }
+  .composer { border-radius: 16px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.16)); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; background: var(--ag-composer, rgba(18,24,36,.6)); backdrop-filter: blur(16px); }
+  .composer span { opacity: .7; font-size: 13px; }
+  .model-pill { padding: 3px 10px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.16)); background: var(--ag-selected, rgba(125,211,252,.14)); font-weight: 600; }
 </style>
 </head>
 <body>
-  <div class="shell" data-ag-role="root">
-    <aside class="sidebar" data-ag-role="sidebar">
+  <div class="shell agy-shell" data-ag-role="root">
+    <aside class="sidebar bg-sidebar" role="navigation" data-ag-role="sidebar">
       <div class="brand"><span class="brand-dot"></span>Antigravity Desktop</div>
-      <div class="nav-item active">✦ 反重力佈景工作室</div>
-      <div class="nav-item">⚡ 3D 失重奇點與光翼精靈</div>
-      <div class="nav-item">🌌 極光微雨觀測窗</div>
-      <div class="nav-item">❄️ 即時 Token 與快取護盾</div>
+      <div class="section-lbl">Workspaces</div>
+      <div class="nav-item active">✦ antigravity-glass-studio</div>
+      <div class="nav-item">⚡ zero-g-orbital-engine</div>
+      <div class="nav-item">🌧️ aurora-rain-optics</div>
+      <div class="section-lbl">Recent Chats</div>
+      <div class="nav-item">Build 3D PBR Zero-G theme</div>
+      <div class="nav-item">Optical raindrop refraction</div>
+      <div class="nav-item">DPAPI account switcher</div>
+      <div class="sidebar-foot"><span>⚙ Settings</span><span>Google AI Pro</span></div>
     </aside>
     <div class="main" data-ag-role="main">
-      <header class="topbar" data-ag-role="topbar">Antigravity Glass Studio — 本機互動預覽（點擊右上角「佈景」切換全部 5 種模式）</header>
+      <header class="topbar" data-ag-role="topbar"></header>
       <div class="chat">
-        <div class="msg user" data-ag-role="card">參考 Codex Glass Themes，幫 Antigravity 也設計一個自由炫技的佈景系統！</div>
+        <div class="msg user" data-ag-role="card">Build a frosted-glass theme studio for Antigravity — 3D PBR Zero-G sanctuary, real refracted aurora rain, live token crystals, and quota HUD!</div>
         <div class="msg ai" data-ag-role="card">
-          <h3>歡迎來到 Antigravity Glass Studio</h3>
-          <p>這套佈景工作室專為 Antigravity 打造：背景裡懸浮的 3D 八面體晶柱與光翼精靈會隨本機 <code>transcript.jsonl</code> 的真實用量即時反應。每消耗 8,000 tokens 就會往失重天空浮起一顆對應模型的能量晶核（Neon 電青、Hydrogen 熔金、Flash 翠光），最多三架精靈搶食；高快取命中率還會展開冰藍 Cache Aegis 護盾！</p>
+          <h3>Antigravity Glass Studio is live</h3>
+          <p>Behind the frosted glass: 3D PBR biomech crafts patrol the zero-gravity sanctuary and race to capture rising <strong>Token Energy Crystals</strong> read live from local <code>transcript.jsonl</code> — Neon cyan ⚡, Hydrogen gold ☀️, Flash emerald 🍃 — with an ice-blue <strong>Cache Aegis</strong> shield whenever prompt cache reuse exceeds 50%.</p>
+          <pre><code>Streamed asset: zerog-obsidian.jpg OK
+Streamed asset: zerog-crafts-atlas.png OK
+Streamed asset: zerog-monoliths-atlas.png OK
+Antigravity Glass Studio mounted (Windows 11 DWM Acrylic)</code></pre>
           <div class="demo-actions">
-            <button id="sim-neon">⚡ 模擬 Neon 消耗 (+24k, 88% 快取)</button>
-            <button id="sim-hyd">☀️ 模擬 Hydrogen 消耗 (+16k)</button>
-            <button id="sim-flash">🍃 模擬 Flash 消耗 (+16k)</button>
+            <button id="sim-neon">⚡ Spawn Neon (+160k, 96% cache)</button>
+            <button id="sim-hyd">☀️ Spawn Hydrogen (+80k)</button>
+            <button id="sim-flash">🍃 Spawn Flash (+80k)</button>
           </div>
         </div>
       </div>
       <div class="composer-wrap">
         <div class="composer" data-ag-role="composer">
-          <span>移動滑鼠感受星塵引力場，或按右上角「佈景」開啟工作室…</span>
-          <strong>Gemini 4 Neon</strong>
+          <span>Ask anything, or open 佈景 in the top right to switch worlds…</span>
+          <span class="model-pill">Gemini 4 Neon · XHigh</span>
         </div>
       </div>
     </div>
@@ -93,26 +106,49 @@ ${injectedScript}
   </script>
   <script>
     (function wireDemo() {
-      let total = 0, totalInput = 0, totalCache = 0;
-      const byModel = { neon: 0, hydrogen: 0, flash: 0, other: 0 };
+      // Keep demo Quota pills populated in standalone preview (live Antigravity reads real React UserStatus)
+      function paintDemoQuota() {
+        const qHost = document.getElementById('ag-usage-shortcuts');
+        if (!qHost?.shadowRoot) return;
+        const g = qHost.shadowRoot.getElementById('q-gemini');
+        const c = qHost.shadowRoot.getElementById('q-claude');
+        if (g) { g.querySelector('strong').textContent = '87%'; g.querySelector('i').style.width = '87%'; }
+        if (c) { c.hidden = false; c.querySelector('strong').textContent = '100%'; c.querySelector('i').style.width = '100%'; }
+      }
+      paintDemoQuota();
+      setInterval(paintDemoQuota, 500);
+      // Seed realistic demo telemetry
+      let total = 255584, totalInput = 254096, totalCache = 251984;
+      const byModel = { neon: 255584, hydrogen: 0, flash: 0, other: 0 };
+      window.__agGlassPanel?.receiveTokenUsage({
+        totalTokens: total,
+        totalFreshTokens: 3600,
+        totalInput,
+        totalCacheRead: totalCache,
+        overallCacheRatio: totalCache / totalInput,
+        byModel: { ...byModel },
+        tokensPerCrystal: 40000,
+        events: []
+      });
       function emit(tier, model, tokens, cacheRatio) {
         total += tokens;
-        totalInput += Math.round(tokens * 0.85);
-        totalCache += Math.round(tokens * 0.85 * cacheRatio);
+        totalInput += Math.round(tokens * 0.92);
+        totalCache += Math.round(tokens * 0.92 * cacheRatio);
         byModel[tier] += tokens;
         window.__agGlassPanel?.receiveTokenUsage({
           totalTokens: total,
+          totalFreshTokens: Math.round(total * 0.04),
           totalInput,
           totalCacheRead: totalCache,
           overallCacheRatio: totalInput ? totalCache / totalInput : 0,
           byModel: { ...byModel },
-          tokensPerCrystal: 8000,
+          tokensPerCrystal: 40000,
           events: [{ tier, model, tokens, cacheRatio }]
         });
       }
-      document.getElementById('sim-neon').onclick = () => emit('neon', 'gemini-4-neon-high', 24000, 0.88);
-      document.getElementById('sim-hyd').onclick = () => emit('hydrogen', 'gemini-4-hydrogen-tiered-high', 16000, 0.62);
-      document.getElementById('sim-flash').onclick = () => emit('flash', 'gemini-3.8-flash-medium', 16000, 0.35);
+      document.getElementById('sim-neon').onclick = () => emit('neon', 'gemini-4-neon-xhigh', 160000, 0.96);
+      document.getElementById('sim-hyd').onclick = () => emit('hydrogen', 'gemini-4-hydrogen-tiered-high', 80000, 0.72);
+      document.getElementById('sim-flash').onclick = () => emit('flash', 'gemini-3.8-flash-medium', 80000, 0.45);
     })();
   </script>
 </body>

@@ -4,7 +4,25 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md)
 
+![Antigravity Glass Studio — 黑曜奇點反重力星環與佈景工作室](docs/images/zerog-sanctuary.png)
+
+*反重力星環（黑曜奇點）：3D PBR 機甲星海艦隊、懸浮視差遺跡、即時 Token 能量晶核、頂部額度列與佈景工作室面板。*
+
 參考 [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) 架構並針對 **Antigravity Desktop** 重新設計，透過本機 loopback CDP（`--remote-debugging-port`）掛載，不修改 `Antigravity.exe` 或 `app.asar`。
+
+---
+
+## 實景預覽
+
+### 極光雨觀測窗 — 真實球面折射水珠與場景連動變色面板
+![東京賽博極光雨與暮紫粉光連動面板](docs/images/aurora-cyber-rain.png)
+
+*東京賽博雨夜：雙線性絲滑極光幕、斜落景深雨絲、上下顛倒折射夜景的物理大水珠，工作室面板與側欄自動染上暮紫粉光。*
+
+### 沉浸全螢幕氣氛
+| 反重力 · 日冕浮爐（黑曜熔金） | 極光雨 · 京都翠雨（松青翡翠） |
+| :---: | :---: |
+| ![日冕浮爐](docs/images/zerog-solar.png) | ![京都翠雨](docs/images/aurora-kyoto-rain.png) |
 
 ---
 

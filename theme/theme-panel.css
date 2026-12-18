@@ -161,7 +161,7 @@ h1 {
   overflow-y: auto;
   overscroll-behavior: contain;
   min-height: 0;
-  padding: 0 20px 18px;
+  padding: 0 20px 22px;
   scrollbar-width: thin;
   scrollbar-color: var(--panel-line) transparent;
 }
