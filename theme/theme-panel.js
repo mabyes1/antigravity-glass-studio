@@ -85,26 +85,71 @@
 
     let qDisposed = false;
     let reduxStore = null;
+    let cloudCodeService = null;
     let unsubStore = null;
+    let liveQuotaGroups = null;
+    let liveQuotaAt = 0;
+    let liveQuotaEmail = '';
+    let fetchInFlight = null;
+    let lastFetchAttemptAt = 0;
+    let turnRefreshTimer = null;
+    const quotaCacheKey = 'ag-glass-quota-cache-v1';
+
+    function loadCachedQuota(email) {
+      if (!email) return null;
+      try {
+        const all = JSON.parse(localStorage.getItem(quotaCacheKey) || '{}');
+        const entry = all[email.toLowerCase()];
+        if (!entry || !Number.isFinite(entry.savedAt)) return null;
+        if (Date.now() - entry.savedAt > 6 * 3600 * 1000) return null;
+        return entry;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveCachedQuota(email, parsed) {
+      if (!email || !parsed) return;
+      if (parsed.g5h == null && parsed.gWk == null && parsed.c5h == null && parsed.cWk == null) return;
+      try {
+        const all = JSON.parse(localStorage.getItem(quotaCacheKey) || '{}');
+        all[email.toLowerCase()] = {
+          g5h: parsed.g5h,
+          gWk: parsed.gWk,
+          c5h: parsed.c5h,
+          cWk: parsed.cWk,
+          savedAt: Date.now()
+        };
+        localStorage.setItem(quotaCacheKey, JSON.stringify(all));
+      } catch {}
+    }
 
     function discoverReactInternals() {
       const rootEl = document.querySelector('.agy-shell') || document.body.firstElementChild;
       const fKey = rootEl && Object.keys(rootEl).find(k => k.startsWith('__reactFiber$'));
-      if (!fKey) return { store: null, userStatus: null };
+      if (!fKey) return { store: reduxStore, cloudCodeService, userStatus: null };
       let cur = rootEl[fKey];
       while (cur && cur.return) cur = cur.return;
       const visited = new Set();
       const stack = [cur];
       let store = reduxStore;
+      let ccs = cloudCodeService;
       let userStatus = null;
       while (stack.length && visited.size < 6500) {
         const f = stack.pop();
         if (!f || visited.has(f)) continue;
         visited.add(f);
+        const p = f.memoizedProps;
         if (!store) {
-          const p = f.memoizedProps;
           if (p?.value?.store && typeof p.value.store.getState === 'function') store = p.value.store;
           else if (p?.store && typeof p.store.getState === 'function') store = p.store;
+        }
+        if (!ccs && p?.value && typeof p.value === 'object') {
+          if (p.value.core?.cloudCodeService && typeof p.value.core.cloudCodeService.retrieveUserQuotaSummary === 'function') {
+            ccs = p.value.core.cloudCodeService;
+          } else if (typeof p.value.retrieveUserQuotaSummary === 'function') {
+            ccs = p.value;
+          }
         }
         if (!userStatus) {
           let st = f.memoizedState, hops = 0;
@@ -117,10 +162,11 @@
             st = st.next;
           }
         }
-        if (store && userStatus) break;
+        if (store && ccs && userStatus) break;
         if (f.child) stack.push(f.child);
         if (f.sibling) stack.push(f.sibling);
       }
+      if (ccs && !cloudCodeService) cloudCodeService = ccs;
       if (store && store !== reduxStore) {
         reduxStore = store;
         unsubStore?.();
@@ -132,49 +178,130 @@
           if (sig !== lastSig) { lastSig = sig; renderQuota(); }
         });
       }
-      return { store, userStatus };
+      return { store, cloudCodeService: ccs, userStatus };
     }
 
     function readBucket(bucket) {
       if (!bucket) return null;
-      const frac = bucket.remaining?.case === 'remainingFraction' ? bucket.remaining.value : null;
+      let frac = null;
+      if (bucket.remaining?.case === 'remainingFraction' && Number.isFinite(bucket.remaining.value)) {
+        frac = bucket.remaining.value;
+      } else if (typeof bucket.remainingFraction === 'number' && Number.isFinite(bucket.remainingFraction)) {
+        frac = bucket.remainingFraction;
+      } else if (bucket.remaining && bucket.remaining.case == null) {
+        frac = 0;
+      }
       const pct = Number.isFinite(frac) ? Math.round(Math.max(0, Math.min(1, frac)) * 100) : null;
       const resetSec = bucket.resetTime?.seconds != null ? Number(bucket.resetTime.seconds) : null;
       return { pct, resetSec, desc: bucket.description || '' };
+    }
+
+    function parseQuotaGroups(groups) {
+      let g5h = null, gWk = null, c5h = null, cWk = null;
+      if (!Array.isArray(groups) || !groups.length) return { g5h, gWk, c5h, cWk };
+      for (const grp of groups) {
+        const buckets = grp.buckets || [];
+        const isGemini = /gemini/i.test(grp.displayName || '') || buckets.some(b => /^gemini-/i.test(b.bucketId || ''));
+        const isClaude = /claude|3p|gpt/i.test(grp.displayName || '') || buckets.some(b => /^3p-/i.test(b.bucketId || ''));
+        for (const b of buckets) {
+          const parsed = readBucket(b);
+          if (!parsed) continue;
+          const is5h = b.window === '5h' || /-5h$/i.test(b.bucketId || '') || /five hour|5[- ]?h/i.test(b.displayName || '');
+          const isWk = b.window === 'weekly' || /-weekly$/i.test(b.bucketId || '') || /weekly/i.test(b.displayName || '');
+          if (isGemini) {
+            if (is5h) g5h = parsed;
+            else if (isWk) gWk = parsed;
+          } else if (isClaude) {
+            if (is5h) c5h = parsed;
+            else if (isWk) cWk = parsed;
+          }
+        }
+      }
+      return { g5h, gWk, c5h, cWk };
+    }
+
+    async function fetchQuotaSummary(forceRefresh = false) {
+      if (qDisposed) return null;
+      if (fetchInFlight) return fetchInFlight;
+      const now = Date.now();
+      if (!forceRefresh && liveQuotaGroups && (now - liveQuotaAt) < 30000) return liveQuotaGroups;
+      if (forceRefresh && (now - lastFetchAttemptAt) < 4000) return liveQuotaGroups;
+      const { cloudCodeService: ccs, userStatus: fiberUs, store } = discoverReactInternals();
+      if (!ccs || typeof ccs.retrieveUserQuotaSummary !== 'function') return null;
+      lastFetchAttemptAt = now;
+      const state = store ? store.getState() : null;
+      const us = fiberUs || state?.userStatus?.userStatus || state?.userStatus || null;
+      const email = typeof us?.email === 'string' ? us.email.toLowerCase() : '';
+      fetchInFlight = (async () => {
+        try {
+          const res = await ccs.retrieveUserQuotaSummary(Boolean(forceRefresh));
+          const groups = res?.response?.groups;
+          if (!qDisposed && Array.isArray(groups) && groups.length) {
+            liveQuotaGroups = groups;
+            liveQuotaAt = Date.now();
+            liveQuotaEmail = email;
+            saveCachedQuota(email, parseQuotaGroups(groups));
+            renderQuota();
+            return groups;
+          }
+        } catch {}
+        return null;
+      })().finally(() => {
+        fetchInFlight = null;
+      });
+      return fetchInFlight;
     }
 
     function extractStatus() {
       const { store, userStatus: fiberUs } = discoverReactInternals();
       const state = store ? store.getState() : null;
       const us = fiberUs || state?.userStatus?.userStatus || state?.userStatus || null;
+      const email = typeof us?.email === 'string' ? us.email : '';
+      const emailKey = email.toLowerCase();
 
-      // Primary source: RTK-Query modelQuotaApi (exact 5h + weekly buckets per group!)
-      let g5h = null, gWk = null, c5h = null, cWk = null;
+      // Invalidate live snapshot if user switched account
+      if (emailKey && liveQuotaEmail && emailKey !== liveQuotaEmail) {
+        liveQuotaGroups = null;
+        liveQuotaAt = 0;
+        liveQuotaEmail = emailKey;
+        fetchQuotaSummary(true);
+      } else if (emailKey && !liveQuotaEmail && liveQuotaGroups) {
+        liveQuotaEmail = emailKey;
+      }
+
+      // Primary source: whichever is fresher between Redux modelQuotaApi and direct cloudCodeService.retrieveUserQuotaSummary
       const queries = state?.modelQuotaApi?.queries;
-      const quotaData = queries?.all?.data || (queries ? Object.values(queries).find(q => q?.data?.groups)?.data : null);
-      if (quotaData?.groups?.length) {
-        for (const grp of quotaData.groups) {
-          const buckets = grp.buckets || [];
-          const isGemini = /gemini/i.test(grp.displayName || '') || buckets.some(b => /^gemini-/i.test(b.bucketId || ''));
-          const isClaude = /claude|3p|gpt/i.test(grp.displayName || '') || buckets.some(b => /^3p-/i.test(b.bucketId || ''));
-          for (const b of buckets) {
-            const parsed = readBucket(b);
-            if (!parsed) continue;
-            const is5h = b.window === '5h' || /-5h$/i.test(b.bucketId || '') || /five hour|5[- ]?h/i.test(b.displayName || '');
-            const isWk = b.window === 'weekly' || /-weekly$/i.test(b.bucketId || '') || /weekly/i.test(b.displayName || '');
-            if (isGemini) {
-              if (is5h) g5h = parsed;
-              else if (isWk) gWk = parsed;
-            } else if (isClaude) {
-              if (is5h) c5h = parsed;
-              else if (isWk) cWk = parsed;
-            }
-          }
+      const reduxEntry = queries?.all?.data?.groups?.length
+        ? queries.all
+        : (queries ? Object.values(queries).find(q => q?.data?.groups?.length) : null);
+      const reduxTs = reduxEntry?.fulfilledTimeStamp || 0;
+      const reduxGroups = reduxEntry?.data?.groups || null;
+
+      let chosenGroups = null;
+      if (reduxGroups && (!liveQuotaGroups || reduxTs >= liveQuotaAt)) {
+        chosenGroups = reduxGroups;
+      } else if (liveQuotaGroups) {
+        chosenGroups = liveQuotaGroups;
+      }
+
+      let { g5h, gWk, c5h, cWk } = parseQuotaGroups(chosenGroups);
+      if (chosenGroups && emailKey) {
+        saveCachedQuota(emailKey, { g5h, gWk, c5h, cWk });
+      }
+
+      // Cold-start instant placeholder from localStorage while retrieveUserQuotaSummary resolves
+      if (!g5h && !gWk && !c5h && !cWk && emailKey) {
+        const cached = loadCachedQuota(emailKey);
+        if (cached) {
+          g5h = cached.g5h || null;
+          gWk = cached.gWk || null;
+          c5h = cached.c5h || null;
+          cWk = cached.cWk || null;
         }
       }
 
-      // Fallback if modelQuotaApi hasn't fulfilled yet: read single limiting fraction from UserStatus
-      if (!g5h && !gWk && us?.cascadeModelConfigData?.clientModelConfigs) {
+      // Secondary fallback: UserStatus single limiting window per model (fill any remaining gaps)
+      if ((!g5h || !gWk || !c5h || !cWk) && us?.cascadeModelConfigData?.clientModelConfigs) {
         for (const m of us.cascadeModelConfigData.clientModelConfigs) {
           const label = String(m.label || '');
           const frac = m.quotaInfo?.remainingFraction;
@@ -199,7 +326,7 @@
         : (creditEntry?.creditAmount != null ? Number(creditEntry.creditAmount) : null);
 
       return {
-        email: typeof us?.email === 'string' ? us.email : '',
+        email,
         name: typeof us?.name === 'string' ? us.name : '',
         plan: us?.userTier?.name || us?.planStatus?.planInfo?.planName || '',
         quota: {
@@ -215,7 +342,7 @@
           geminiPct: g5h?.pct ?? gWk?.pct ?? null,
           claudePct: c5h?.pct ?? cWk?.pct ?? null,
           credits: Number.isFinite(credits) ? credits : null,
-          updatedAt: Date.now()
+          updatedAt: Math.max(liveQuotaAt, reduxTs) || Date.now()
         }
       };
     }
@@ -242,7 +369,7 @@
       if (headerLine) lines.push(headerLine);
       lines.push(`${titlePrefix} 5 小時剩餘：${p5h == null ? '—' : p5h + '%'}（重置：${fmtReset(r5h)}）`);
       lines.push(`${titlePrefix} 每週剩餘：${pWk == null ? '—' : pWk + '%'}（重置：${fmtReset(rWk)}）`);
-      lines.push('點擊開啟原生設定');
+      lines.push('左鍵開啟原生設定 · 右鍵立即重整額度');
       btn.title = lines.join('\n');
     }
 
@@ -262,21 +389,61 @@
     const openSettings = () => {
       document.querySelector('[data-testid="settings-button"]')?.click();
     };
+    const manualRefresh = e => {
+      e.preventDefault();
+      e.currentTarget.style.opacity = '0.55';
+      fetchQuotaSummary(true).finally(() => {
+        if (!qDisposed) {
+          qShadow.getElementById('q-gemini').style.opacity = '';
+          qShadow.getElementById('q-claude').style.opacity = '';
+        }
+      });
+    };
     qShadow.getElementById('q-gemini').onclick = openSettings;
     qShadow.getElementById('q-claude').onclick = openSettings;
+    qShadow.getElementById('q-gemini').oncontextmenu = manualRefresh;
+    qShadow.getElementById('q-claude').oncontextmenu = manualRefresh;
 
-    const timer = setInterval(renderQuota, 15000);
-    const onFocusQ = () => renderQuota();
+    const timer = setInterval(() => {
+      renderQuota();
+      if (!document.hidden && (!liveQuotaGroups || Date.now() - liveQuotaAt > 180000)) {
+        fetchQuotaSummary(Boolean(liveQuotaGroups));
+      }
+    }, 15000);
+    const onFocusQ = () => {
+      renderQuota();
+      if (!liveQuotaGroups) fetchQuotaSummary(false);
+      else if (Date.now() - liveQuotaAt > 60000) fetchQuotaSummary(true);
+    };
     window.addEventListener('focus', onFocusQ);
     renderQuota();
-    setTimeout(renderQuota, 1800);
+    fetchQuotaSummary(false);
+    const bootRetry1 = setTimeout(() => { renderQuota(); if (!liveQuotaGroups) fetchQuotaSummary(false); }, 1800);
+    const bootRetry2 = setTimeout(() => { renderQuota(); if (!liveQuotaGroups) fetchQuotaSummary(false); }, 4500);
 
     window.__agUsageShortcuts = {
       readLimits: () => extractStatus(),
+      async refreshLimits(force = true) {
+        await fetchQuotaSummary(force);
+        return extractStatus();
+      },
+      notifyTurnActivity() {
+        if (qDisposed) return;
+        clearTimeout(turnRefreshTimer);
+        turnRefreshTimer = setTimeout(() => {
+          turnRefreshTimer = null;
+          if (!qDisposed && Date.now() - liveQuotaAt > 25000) {
+            fetchQuotaSummary(true);
+          }
+        }, 6000);
+      },
       dispose() {
         qDisposed = true;
         unsubStore?.();
         clearInterval(timer);
+        clearTimeout(bootRetry1);
+        clearTimeout(bootRetry2);
+        clearTimeout(turnRefreshTimer);
         window.removeEventListener('focus', onFocusQ);
         qHost.remove();
         delete window.__agUsageShortcuts;
@@ -1146,6 +1313,7 @@
         zeroG.consumeTokenUsage(usage);
         sakura.consumeTokenUsage(usage);
         if (prefs.mode === 'aurora') aurora.pulseAurora(Math.min(1.4, 0.5 + usage.events.length * 0.3));
+        window.__agUsageShortcuts?.notifyTurnActivity?.();
       }
     },
     getDiagnostics: () => ({

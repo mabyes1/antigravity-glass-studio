@@ -225,9 +225,9 @@
       const sB = Number.isFinite(b) ? `${b}%` : '—';
       return `${sA} / ${sB}`;
     };
-    const g5h = Number.isFinite(q.gemini5hPct) ? q.gemini5hPct : q.geminiPct;
+    const g5h = Number.isFinite(q.gemini5hPct) ? q.gemini5hPct : (q.geminiWeeklyPct == null ? q.geminiPct : null);
     const gWk = q.geminiWeeklyPct;
-    const c5h = Number.isFinite(q.claude5hPct) ? q.claude5hPct : q.claudePct;
+    const c5h = Number.isFinite(q.claude5hPct) ? q.claude5hPct : (q.claudeWeeklyPct == null ? q.claudePct : null);
     const cWk = q.claudeWeeklyPct;
     const metrics = document.createElement('dl');
     metrics.className = 'metrics';

@@ -140,8 +140,8 @@ export function createAntigravityAccountSwitcher({
     return next;
   }
 
-  async function refreshCurrentStatus() {
-    const s = await getCurrentStatus().catch(() => null);
+  async function refreshCurrentStatus(force = false) {
+    const s = await getCurrentStatus(force).catch(() => null);
     if (s && s.email) activeSnapshot = s;
     return activeSnapshot;
   }
@@ -287,7 +287,7 @@ export function createAntigravityAccountSwitcher({
           const scope = await readScopeText();
           await saveAccount(bytes, ident, live?.email?.toLowerCase() === ident.email ? live : null, scope);
         } else if (action === 'refresh') {
-          await refreshCurrentStatus();
+          await refreshCurrentStatus(true);
         } else if (action === 'switch') {
           await switchTo(id);
         } else if (action === 'add') {

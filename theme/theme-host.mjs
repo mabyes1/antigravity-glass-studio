@@ -19,7 +19,7 @@ const exec = promisify(execFile);
 const dir = dirname(fileURLToPath(import.meta.url));
 const runtime = join(dir, '.runtime');
 const compatibility = getWindowsAppearancePolicy(release()).compatibility;
-const THEME_VERSION = '8.3-5h-weekly-quota';
+const THEME_VERSION = '8.4-auto-5h-weekly-quota';
 const defaultPort = Number(process.env.ANTIGRAVITY_GLASS_CDP_PORT) || 9233;
 
 await mkdir(runtime, { recursive: true });
@@ -70,11 +70,15 @@ try {
       root: join(process.env.LOCALAPPDATA, 'Antigravity Glass', 'accounts'),
       script: join(dir, 'account-windows.ps1'),
       port: defaultPort,
-      getCurrentStatus: async () => {
+      getCurrentStatus: async (force = false) => {
         if (socket?.readyState !== 1) return null;
+        const expression = force
+          ? '(window.__agUsageShortcuts?.refreshLimits ? window.__agUsageShortcuts.refreshLimits(true) : Promise.resolve(window.__agUsageShortcuts?.readLimits() || null))'
+          : 'window.__agUsageShortcuts?.readLimits() || null';
         const r = await call('Runtime.evaluate', {
-          expression: 'window.__agUsageShortcuts?.readLimits() || null',
-          returnByValue: true
+          expression,
+          returnByValue: true,
+          awaitPromise: Boolean(force)
         }).catch(() => null);
         return r?.result?.value || null;
       }
