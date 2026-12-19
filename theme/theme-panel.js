@@ -25,10 +25,11 @@
     const qShadow = qHost.attachShadow({ mode: 'open' });
     qShadow.innerHTML = `<style>
       :host {
-        position: fixed; top: 7px; left: 268px; z-index: 2147482900;
+        position: fixed; top: 11px; left: 268px; z-index: 2147482900;
         -webkit-app-region: no-drag;
         color: var(--ag-primary, #f4f7fc);
         font: 12px/1.2 "Segoe UI", "Microsoft JhengHei", sans-serif;
+        transition: left 160ms ease;
       }
       nav { display: flex; gap: 6px; align-items: center; }
       button {
@@ -411,7 +412,64 @@
 
   function scheduleSurfaceScan() {
     if (scanFrame || disposed) return;
-    scanFrame = requestAnimationFrame(scanSurfaces);
+    scanFrame = requestAnimationFrame(() => {
+      scanSurfaces();
+      positionTitlebarWidgets();
+    });
+  }
+
+  // Dynamically dodge Antigravity's native titlebar buttons (e.g. "Restart to Update",
+  // "Open IDE", More actions, window controls) and conversation breadcrumbs.
+  function positionTitlebarWidgets() {
+    if (disposed) return;
+    const vw = window.innerWidth || 1280;
+    const rightSelectors = [
+      '[data-testid="app-update-button"]',
+      '[data-testid="titlebar-more-actions"]',
+      '[data-testid="open-editor-single"]',
+      '[data-testid="toggle-overview-panel"]',
+      '[data-testid="toggle-aux-sidebar"]',
+      '[data-testid="window-control-minimize"]'
+    ];
+    let rightMinLeft = vw - 160;
+    let foundRight = false;
+    for (const sel of rightSelectors) {
+      for (const el of document.querySelectorAll(sel)) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 2 && r.height > 2 && r.top >= -4 && r.top < 52 && r.left > vw * 0.45) {
+          if (!foundRight || r.left < rightMinLeft) {
+            rightMinLeft = r.left;
+            foundRight = true;
+          }
+        }
+      }
+    }
+    const rightOffset = Math.max(16, Math.round(vw - rightMinLeft + 12));
+    host.style.right = `${rightOffset}px`;
+    const panelEl = shadow?.getElementById('panel');
+    if (panelEl) panelEl.style.right = `${Math.max(16, Math.min(rightOffset, vw - 452))}px`;
+
+    const qHost = document.getElementById('ag-usage-shortcuts');
+    if (qHost) {
+      let leftMaxRight = 268;
+      for (const el of document.querySelectorAll('[data-testid="breadcrumb-segment"], [data-testid="sidebar-search-button"]')) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 2 && r.height > 2 && r.top >= 0 && r.top < 52 && r.right < vw * 0.6) {
+          if (r.right + 14 > leftMaxRight) leftMaxRight = r.right + 14;
+        }
+      }
+      const hostRect = host.getBoundingClientRect();
+      const qWidth = qHost.getBoundingClientRect().width || 240;
+      const availableRight = (hostRect.width > 0 ? hostRect.left : (vw - rightOffset - 260)) - 12;
+      if (leftMaxRight + qWidth > availableRight) {
+        qHost.style.opacity = '0';
+        qHost.style.pointerEvents = 'none';
+      } else {
+        qHost.style.left = `${Math.round(leftMaxRight)}px`;
+        qHost.style.opacity = '1';
+        qHost.style.pointerEvents = 'auto';
+      }
+    }
   }
 
   const domObserver = new MutationObserver(scheduleSurfaceScan);
@@ -460,7 +518,7 @@
   // Build Shadow DOM toolbar + Studio Panel
   const host = document.createElement('div');
   host.id = 'ag-glass-switcher';
-  host.style.cssText = 'position:fixed;top:7px;right:156px;z-index:2147483000;-webkit-app-region:no-drag;';
+  host.style.cssText = 'position:fixed;top:11px;right:290px;z-index:2147483000;-webkit-app-region:no-drag;transition:right 160ms ease;';
   const shadow = host.attachShadow({ mode: 'open' });
   shadow.innerHTML = `<style>${panelCss}</style>
     <div id="ag-toolbar">
@@ -957,9 +1015,11 @@
     apply();
   };
 
-  const onFocus = () => { if (!disposed) window.__agGlassNativeCheck?.('check'); };
+  const onFocus = () => { if (!disposed) { positionTitlebarWidgets(); window.__agGlassNativeCheck?.('check'); } };
+  const onResize = () => { if (!disposed) positionTitlebarWidgets(); };
   const onKeyDown = e => { if (e.key === 'Escape' && !$('panel').hidden) setOpen(false); };
   window.addEventListener('focus', onFocus);
+  window.addEventListener('resize', onResize, { passive: true });
   window.addEventListener('keydown', onKeyDown);
 
   window.__agGlassNativeResult = (ok, message) => {
@@ -994,6 +1054,7 @@
       cancelAnimationFrame(scanFrame);
       domObserver.disconnect();
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('keydown', onKeyDown);
       zeroG.dispose();
       aurora.dispose();
