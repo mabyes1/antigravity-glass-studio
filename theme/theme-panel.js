@@ -527,7 +527,7 @@
   // Dynamically dodge Antigravity's native titlebar buttons (e.g. "Restart to Update",
   // "Open IDE", More actions, window controls) and conversation breadcrumbs.
   function positionTitlebarWidgets() {
-    if (disposed || !hostReady) return;
+    if (!hostReady || disposed) return;
     const vw = window.innerWidth || 1280;
     const rightSelectors = [
       '[data-testid="app-update-button"]',
