@@ -220,11 +220,20 @@
     }
 
     const q = acc.quota || {};
+    const fmtPair = (a, b) => {
+      const sA = Number.isFinite(a) ? `${a}%` : '—';
+      const sB = Number.isFinite(b) ? `${b}%` : '—';
+      return `${sA} / ${sB}`;
+    };
+    const g5h = Number.isFinite(q.gemini5hPct) ? q.gemini5hPct : q.geminiPct;
+    const gWk = q.geminiWeeklyPct;
+    const c5h = Number.isFinite(q.claude5hPct) ? q.claude5hPct : q.claudePct;
+    const cWk = q.claudeWeeklyPct;
     const metrics = document.createElement('dl');
     metrics.className = 'metrics';
     for (const [label, pct, sub] of [
-      ['Gemini 額度', Number.isFinite(q.geminiPct) ? `${q.geminiPct}%` : '—', fmtReset(q.geminiResetSec)],
-      ['Claude 額度', Number.isFinite(q.claudePct) ? `${q.claudePct}%` : '—', fmtReset(q.claudeResetSec)],
+      ['Gemini 5h / 週', fmtPair(g5h, gWk), fmtReset(q.gemini5hResetSec || q.geminiWeeklyResetSec)],
+      ['Claude 5h / 週', fmtPair(c5h, cWk), fmtReset(q.claudeWeeklyResetSec || q.claude5hResetSec)],
       ['AI Credits', Number.isFinite(q.credits) ? String(q.credits) : '—', acc.name || '']
     ]) {
       const m = document.createElement('div');

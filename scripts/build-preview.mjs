@@ -109,14 +109,25 @@ ${injectedScript}
   </script>
   <script>
     (function wireDemo() {
-      // Keep demo Quota pills populated in standalone preview (live Antigravity reads real React UserStatus)
+      // Keep demo 5h + Weekly Quota pills populated in standalone preview
       function paintDemoQuota() {
         const qHost = document.getElementById('ag-usage-shortcuts');
         if (!qHost?.shadowRoot) return;
         const g = qHost.shadowRoot.getElementById('q-gemini');
         const c = qHost.shadowRoot.getElementById('q-claude');
-        if (g) { g.querySelector('strong').textContent = '87%'; g.querySelector('i').style.width = '87%'; }
-        if (c) { c.hidden = false; c.querySelector('strong').textContent = '100%'; c.querySelector('i').style.width = '100%'; }
+        if (g) {
+          g.querySelector('.v-5h').textContent = '93%';
+          g.querySelector('.v-wk').textContent = '64%';
+          g.querySelector('.m-5h i').style.width = '93%';
+          g.querySelector('.m-wk i').style.width = '64%';
+        }
+        if (c) {
+          c.hidden = false;
+          c.querySelector('.v-5h').textContent = '100%';
+          c.querySelector('.v-wk').textContent = '84%';
+          c.querySelector('.m-5h i').style.width = '100%';
+          c.querySelector('.m-wk i').style.width = '84%';
+        }
       }
       paintDemoQuota();
       setInterval(paintDemoQuota, 500);
