@@ -19,7 +19,7 @@ const exec = promisify(execFile);
 const dir = dirname(fileURLToPath(import.meta.url));
 const runtime = join(dir, '.runtime');
 const compatibility = getWindowsAppearancePolicy(release()).compatibility;
-const THEME_VERSION = '8.4-auto-5h-weekly-quota';
+const THEME_VERSION = '8.5-cinematic-glass';
 const defaultPort = Number(process.env.ANTIGRAVITY_GLASS_CDP_PORT) || 9233;
 
 await mkdir(runtime, { recursive: true });

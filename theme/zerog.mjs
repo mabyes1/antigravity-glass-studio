@@ -66,8 +66,19 @@ export function createZeroGLayer(container, scenes = []) {
   const backdropCache = new Map(); // sceneId -> HTMLImageElement
   let craftsAtlasImg = null;
   let monolithsAtlasImg = null;
-  let craftPoses = null;    // { manta: [canvas...], phoenix: [...], jelly: [...], whale: [...] }
-  let monolithSprites = null; // { obelisk: canvas, gyroscope: canvas, crystals: canvas, island: canvas }
+  let rawPoses = null;        // ungraded wave poses straight from the atlas
+  let rawMonoliths = null;
+  let craftPoses = null;      // { manta: [{ sharp, deep, w, h, sx, sy }...], ... } scene-graded
+  let monolithSprites = null; // { obelisk: { sharp, deep, ... }, ... } scene-graded
+  let gradeMs = 0;
+
+  // Reading lane: the live conversation column (canvas px). Sprites crossing it sink into
+  // a depth-of-field haze so chat text always stays crisp above the scene.
+  let lane = null;
+  let laneKey = '';
+  let laneCheckAt = -10;
+  const meteors = [];
+  let nextMeteorAt = 4;
 
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -226,6 +237,181 @@ export function createZeroGLayer(container, scenes = []) {
     c.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
+  const hexRgb = (hex) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return [8, 12, 26];
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const rgba = (rgb, a) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
+
+  // Cinematic per-scene grading: soft-light key/fill lighting from the scene core colors,
+  // grounded underside shading, an emissive rim halo, and a half-res blurred + fogged
+  // "deep" twin used for distant depth-of-field and reading-lane passes.
+  function gradeSprite(raw, pal, rim, halo) {
+    const w = raw.width;
+    const h = raw.height;
+    const pad = Math.ceil(Math.max(w, h) * 0.07) + 4;
+    const body = document.createElement('canvas');
+    body.width = w;
+    body.height = h;
+    const bc = body.getContext('2d');
+    bc.drawImage(raw, 0, 0);
+    const key = bc.createLinearGradient(w * 0.72, 0, w * 0.28, h);
+    key.addColorStop(0, rgba(rim, 0.9));
+    key.addColorStop(0.5, 'rgba(128,128,128,0)');
+    key.addColorStop(1, rgba(pal.coreB, 0.75));
+    bc.globalCompositeOperation = 'soft-light';
+    bc.fillStyle = key;
+    bc.fillRect(0, 0, w, h);
+    bc.globalCompositeOperation = 'destination-in';
+    bc.drawImage(raw, 0, 0);
+    bc.globalCompositeOperation = 'source-atop';
+    const shade = bc.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0, rgba(rim, 0.10));
+    shade.addColorStop(0.5, 'rgba(0,0,0,0)');
+    shade.addColorStop(1, rgba(hexRgb(pal.bgBot), 0.42));
+    bc.fillStyle = shade;
+    bc.fillRect(0, 0, w, h);
+
+    const sharp = document.createElement('canvas');
+    sharp.width = w + pad * 2;
+    sharp.height = h + pad * 2;
+    const sc = sharp.getContext('2d');
+    sc.shadowColor = rgba(rim, halo);
+    sc.shadowBlur = pad * 0.85;
+    sc.drawImage(body, pad, pad);
+    body.width = body.height = 1;
+
+    const deep = document.createElement('canvas');
+    deep.width = Math.max(2, Math.round(sharp.width / 2));
+    deep.height = Math.max(2, Math.round(sharp.height / 2));
+    const dc = deep.getContext('2d');
+    dc.filter = 'blur(1.8px) saturate(0.72)';
+    dc.drawImage(sharp, 0, 0, deep.width, deep.height);
+    dc.filter = 'none';
+    dc.globalCompositeOperation = 'source-atop';
+    dc.fillStyle = rgba(hexRgb(pal.bgMid), 0.36);
+    dc.fillRect(0, 0, deep.width, deep.height);
+    return { sharp, deep, w, h, sx: sharp.width / w, sy: sharp.height / h };
+  }
+
+  const freeGraded = (g) => { if (g) { g.sharp.width = g.sharp.height = 1; g.deep.width = g.deep.height = 1; } };
+
+  function regrade() {
+    const t0 = performance.now();
+    const pal = currentScene().palette;
+    if (rawPoses) {
+      const next = {};
+      for (const [kind, poses] of Object.entries(rawPoses)) {
+        const rim = kind === 'jelly' ? pal.coreB : pal.coreA;
+        const halo = kind === 'whale' ? 0.26 : kind === 'jelly' ? 0.62 : 0.46;
+        next[kind] = poses.map(p => gradeSprite(p, pal, rim, halo));
+      }
+      if (craftPoses) Object.values(craftPoses).forEach(list => list.forEach(freeGraded));
+      craftPoses = next;
+    }
+    if (rawMonoliths) {
+      const next = {};
+      for (const [kind, raw] of Object.entries(rawMonoliths)) {
+        next[kind] = gradeSprite(raw, pal, kind === 'gyroscope' ? pal.coreA : pal.coreB, 0.4);
+      }
+      if (monolithSprites) Object.values(monolithSprites).forEach(freeGraded);
+      monolithSprites = next;
+    }
+    gradeMs = performance.now() - t0;
+  }
+
+  function drawGraded(g, dw, dh, alpha, deepMix) {
+    const pw = dw * g.sx;
+    const ph = dh * g.sy;
+    if (deepMix < 0.98) {
+      ctx.globalAlpha = alpha * (1 - deepMix);
+      ctx.drawImage(g.sharp, -pw / 2, -ph / 2, pw, ph);
+    }
+    if (deepMix > 0.02) {
+      ctx.globalAlpha = alpha * deepMix * 0.92;
+      ctx.drawImage(g.deep, -pw / 2, -ph / 2, pw, ph);
+    }
+  }
+
+  function measureLane() {
+    if (!canvas) return;
+    let next = null;
+    const comp = document.querySelector('.surface-composer');
+    if (comp) {
+      const r = comp.getBoundingClientRect();
+      const b = container.getBoundingClientRect();
+      if (r.width > 240 && r.height > 0) {
+        const s = canvas.width / Math.max(1, b.width);
+        next = { x0: (r.left - b.left) * s, x1: (r.right - b.left) * s, feather: 120 * s };
+      }
+    }
+    const key = next ? `${Math.round(next.x0)},${Math.round(next.x1)},${canvas.width}` : '';
+    if (key !== laneKey) {
+      laneKey = key;
+      lane = next;
+      bake();
+    }
+  }
+
+  // 1 inside / overlapping the conversation column, smoothly 0 one feather-width outside.
+  function laneFactor(px, hw) {
+    if (!lane) return 0;
+    const d = Math.max(lane.x0 - (px + hw), (px - hw) - lane.x1, 0);
+    if (d >= lane.feather) return 0;
+    const t = 1 - d / lane.feather;
+    return t * t * (3 - 2 * t);
+  }
+
+  function stepMeteors(w, h, pal, dt) {
+    if (time >= nextMeteorAt) {
+      nextMeteorAt = time + 5 + rand() * 9;
+      const fromLeft = rand() < 0.5;
+      meteors.push({
+        x: fromLeft ? 0.04 + rand() * 0.42 : 0.54 + rand() * 0.42,
+        y: 0.04 + rand() * 0.32,
+        vx: (fromLeft ? 1 : -1) * (0.34 + rand() * 0.2),
+        vy: 0.16 + rand() * 0.12,
+        life: 0.9 + rand() * 0.7,
+        age: 0,
+        rgb: rand() < 0.5 ? pal.coreA : pal.coreB
+      });
+    }
+    for (let i = meteors.length - 1; i >= 0; i--) {
+      const m = meteors[i];
+      m.age += dt;
+      if (m.age >= m.life) { meteors.splice(i, 1); continue; }
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      const x = m.x * w;
+      const y = m.y * h;
+      const vpx = m.vx * w;
+      const vpy = m.vy * h;
+      const mag = Math.hypot(vpx, vpy) || 1;
+      const len = Math.min(w, h) * 0.16;
+      const tx = x - (vpx / mag) * len;
+      const ty = y - (vpy / mag) * len;
+      const alpha = Math.sin(Math.PI * m.age / m.life) * (1 - laneFactor(x, 0) * 0.75);
+      if (alpha <= 0.01) continue;
+      ctx.save();
+      const g = ctx.createLinearGradient(x, y, tx, ty);
+      g.addColorStop(0, `rgba(255,255,255,${(alpha * 0.92).toFixed(3)})`);
+      g.addColorStop(0.18, rgba(m.rgb, (alpha * 0.55).toFixed(3)));
+      g.addColorStop(1, rgba(m.rgb, 0));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      glow(ctx, x, y, 9, m.rgb, 0.55 * alpha);
+      ctx.restore();
+    }
+  }
+
   function bake() {
     if (!plate) return;
     const c = plate.getContext('2d');
@@ -267,6 +453,24 @@ export function createZeroGLayer(container, scenes = []) {
     vig.addColorStop(1, 'rgba(2,4,12,0.52)');
     c.fillStyle = vig;
     c.fillRect(0, 0, w, h);
+
+    // Feathered reading veil behind the conversation column
+    if (lane) {
+      const f = lane.feather;
+      const fog = hexRgb(pal.bgBot);
+      const x0 = lane.x0 - f;
+      const span = (lane.x1 - lane.x0) + f * 2;
+      const e = f / span;
+      const veil = c.createLinearGradient(x0, 0, x0 + span, 0);
+      veil.addColorStop(0, rgba(fog, 0));
+      veil.addColorStop(e * 0.55, rgba(fog, 0.09));
+      veil.addColorStop(e, rgba(fog, 0.22));
+      veil.addColorStop(1 - e, rgba(fog, 0.22));
+      veil.addColorStop(1 - e * 0.55, rgba(fog, 0.09));
+      veil.addColorStop(1, rgba(fog, 0));
+      c.fillStyle = veil;
+      c.fillRect(x0, 0, span, h);
+    }
   }
 
   function resize() {
@@ -353,22 +557,25 @@ export function createZeroGLayer(container, scenes = []) {
       m.y += m.vy * gravSign * dt;
       if (m.y < -0.14) m.y = 1.14;
       if (m.y > 1.16) m.y = -0.12;
-      const sprite = monolithSprites[m.kind];
-      if (!sprite) continue;
+      const g = monolithSprites[m.kind];
+      if (!g) continue;
 
       const x = m.x * w - pxOff * m.depth;
       const y = m.y * h - pyOff * m.depth + Math.sin(time * 0.7 + m.phase) * 7 * unit;
-      const scale = (m.size * unit) / Math.max(sprite.width, sprite.height);
-      const dw = sprite.width * scale;
-      const dh = sprite.height * scale;
+      const scale = (m.size * unit) / Math.max(g.w, g.h);
+      const dw = g.w * scale;
+      const dh = g.h * scale;
       const tilt = Math.sin(time * 0.42 + m.phase) * m.sway;
+      const laneK = laneFactor(x, dw * 0.32);
+      const alpha = (0.56 + m.depth * 0.28) * (1 - laneK * 0.55);
+      const far = clamp((0.6 - m.depth) / 0.25, 0, 1) * 0.5;
 
       ctx.save();
-      ctx.globalAlpha = 0.54 + m.depth * 0.26;
-      glow(ctx, x, y, Math.max(dw, dh) * 0.68, m.kind === 'gyroscope' ? pal.coreA : pal.coreB, 0.16);
+      ctx.globalAlpha = alpha;
+      glow(ctx, x, y, Math.max(dw, dh) * 0.72, m.kind === 'gyroscope' ? pal.coreA : pal.coreB, 0.12);
       ctx.translate(x, y);
       ctx.rotate(tilt);
-      ctx.drawImage(sprite, -dw / 2, -dh / 2, dw, dh);
+      drawGraded(g, dw, dh, alpha, Math.max(far, laneK * 0.9));
       ctx.restore();
     }
   }
@@ -530,6 +737,8 @@ export function createZeroGLayer(container, scenes = []) {
       const px = c.x * w;
       const py = c.y * h;
       const rgb = (time < c.boostUntil + 2.0 && c.tint) ? c.tint : (c.kind === 'jelly' ? pal.coreB : pal.coreA);
+      const dw = c.width * unit;
+      const laneK = laneFactor(px, dw * 0.32);
 
       if (c.kind !== 'whale') {
         c.trail.push([px, py]);
@@ -539,7 +748,7 @@ export function createZeroGLayer(container, scenes = []) {
             const p0 = c.trail[t - 1], p1 = c.trail[t];
             if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 90) continue;
             const frac = t / c.trail.length;
-            ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(frac * 0.28).toFixed(3)})`;
+            ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(frac * 0.32 * (1 - laneK * 0.6)).toFixed(3)})`;
             ctx.lineWidth = frac * 2.0;
             ctx.beginPath();
             ctx.moveTo(p0[0], p0[1]);
@@ -552,23 +761,24 @@ export function createZeroGLayer(container, scenes = []) {
       const poses = craftPoses?.[c.kind];
       if (poses && poses.length) {
         const poseIdx = Math.floor((((time * prof.hz + c.phase) % 1) + 1) % 1 * poses.length) % poses.length;
-        const sprite = poses[poseIdx];
-        const dw = c.width * unit;
-        const dh = dw * (sprite.height / sprite.width);
+        const g = poses[poseIdx];
+        const dh = dw * (g.h / g.w);
+        const far = clamp((0.64 - c.depth) / 0.22, 0, 1) * 0.6;
+        const alpha = c.alpha * (1 - laneK * 0.5);
         const facingLeft = Math.cos(c.heading) < 0;
         const pitch = facingLeft
           ? clamp(Math.atan2(c.vy, -c.vx), -0.42, 0.42)
           : clamp(Math.atan2(c.vy, c.vx), -0.42, 0.42);
 
         ctx.save();
-        ctx.globalAlpha = c.alpha;
+        ctx.globalAlpha = alpha;
         ctx.translate(px, py);
         if (facingLeft) ctx.scale(-1, 1);
         ctx.rotate(pitch);
         if (time < c.boostUntil) {
           glow(ctx, 0, 0, dw * 0.55, rgb, 0.28);
         }
-        ctx.drawImage(sprite, -dw / 2, -dh / 2, dw, dh);
+        drawGraded(g, dw, dh, alpha, Math.max(far, laneK * 0.92));
         ctx.restore();
       } else {
         // Minimal luminous fallback while atlas streams in on initial millisecond
@@ -634,6 +844,7 @@ export function createZeroGLayer(container, scenes = []) {
       ctx.fillRect(s.x * w, s.y * h, s.size, s.size);
     }
     ctx.globalAlpha = 1;
+    stepMeteors(w, h, pal, dt);
 
     // Anti-gravity upward stardust motes
     for (const m of motes) {
@@ -676,6 +887,7 @@ export function createZeroGLayer(container, scenes = []) {
     const dt = lastTick ? Math.min(0.12, (now - lastTick) / 1000) : 1 / fps;
     lastTick = now;
     time += dt;
+    if (time - laneCheckAt > 0.75) { laneCheckAt = time; measureLane(); }
     draw(dt);
     timer = setTimeout(tick, 1000 / fps);
   }
@@ -683,6 +895,7 @@ export function createZeroGLayer(container, scenes = []) {
     stop();
     if (!active || disposed) return;
     resize();
+    measureLane();
     draw(0.016);
     if (shouldRun()) timer = setTimeout(tick, 1000 / fps);
   }
@@ -720,7 +933,8 @@ export function createZeroGLayer(container, scenes = []) {
       craftsAtlasImg = img;
       img.onload = () => {
         if (disposed || craftsAtlasImg !== img) return;
-        craftPoses = bakeCraftPoses(img);
+        rawPoses = bakeCraftPoses(img);
+        regrade();
         if (active) draw(0.016);
       };
       img.src = url;
@@ -731,7 +945,8 @@ export function createZeroGLayer(container, scenes = []) {
       monolithsAtlasImg = img;
       img.onload = () => {
         if (disposed || monolithsAtlasImg !== img) return;
-        monolithSprites = bakeMonolithSprites(img);
+        rawMonoliths = bakeMonolithSprites(img);
+        regrade();
         if (active) draw(0.016);
       };
       img.src = url;
@@ -739,6 +954,7 @@ export function createZeroGLayer(container, scenes = []) {
     setScene(id) {
       if (!sceneList.some(s => s.id === id) || sceneId === id) return;
       sceneId = id;
+      regrade();
       if (plate) bake();
       if (active) draw(0.016);
     },
@@ -822,7 +1038,10 @@ export function createZeroGLayer(container, scenes = []) {
       fpsLimit: fps, frames,
       craftCount: crafts.length, activeCrystals: crystals.length,
       averageDrawMs: frames ? Number((drawTime / frames).toFixed(3)) : 0,
-      canvasWidth: canvas?.width || 0, canvasHeight: canvas?.height || 0
+      canvasWidth: canvas?.width || 0, canvasHeight: canvas?.height || 0,
+      gradeMs: Number(gradeMs.toFixed(1)),
+      readingLane: lane ? [Math.round(lane.x0), Math.round(lane.x1)] : null,
+      meteors: meteors.length
     }),
     dispose() {
       disposed = true;
@@ -831,6 +1050,8 @@ export function createZeroGLayer(container, scenes = []) {
       backdropCache.clear();
       craftPoses = null;
       monolithSprites = null;
+      rawPoses = null;
+      rawMonoliths = null;
       document.removeEventListener('visibilitychange', onVis);
       reduced.removeEventListener('change', onVis);
     }

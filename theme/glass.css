@@ -83,6 +83,15 @@ html[data-ag-glass] [role='navigation'].bg-sidebar {
   background: var(--ag-sidebar) !important;
   background-color: var(--ag-sidebar) !important;
   border-right: 1px solid var(--ag-stroke) !important;
+  /* Real frosted glass: animated scene sprites drifting behind the sidebar soften instead of crossing text */
+  backdrop-filter: blur(14px) saturate(122%) !important;
+}
+
+/* Floating Overview panel: was a thin 36% tint with no blur, now matches menus/dialogs */
+html[data-ag-glass] [data-testid='overview-panel-host-gutter'] {
+  background: var(--ag-frost-film), var(--ag-frost-float) !important;
+  backdrop-filter: var(--ag-frost-blur) !important;
+  box-shadow: var(--ag-frost-card-shadow), 0 18px 48px var(--ag-shadow) !important;
 }
 
 /* Avoid double-painting sticky sidebar section rows */
@@ -99,6 +108,7 @@ html[data-ag-glass] [data-main-content-body='true'] {
 html[data-ag-glass] [data-side-panel-body='true'] {
   background: color-mix(in srgb, var(--ag-main) 88%, var(--ag-card)) !important;
   border-left: 1px solid var(--ag-stroke) !important;
+  backdrop-filter: blur(14px) saturate(122%) !important;
 }
 
 html[data-ag-glass] [data-testid='tab-file-tree-sidebar'] {
