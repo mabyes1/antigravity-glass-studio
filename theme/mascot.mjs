@@ -29,6 +29,7 @@ export function createMascotLayer(parent = document.body) {
   let mode = 'sakura';
   let targetSize = 54;
   let raf = 0;
+  let inFrame = false;
   let lastTs = 0;
   let clock = 0;
 
@@ -1194,13 +1195,23 @@ export function createMascotLayer(parent = document.body) {
   function frame(ts) {
     raf = 0;
     if (disposed || !enabled || !stageValid || document.hidden) return;
-    if (!lastTs) lastTs = ts;
-    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
-    lastTs = ts;
-    clock += dt;
-    updatePhysics(dt);
-    render();
-    raf = requestAnimationFrame(frame);
+    if (inFrame) return;
+    inFrame = true;
+    try {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      if (ts > lastTs || dt > 0) {
+        lastTs = ts;
+        clock += dt;
+        updatePhysics(dt);
+        render();
+      }
+    } finally {
+      inFrame = false;
+    }
+    if (!disposed && enabled && stageValid && !document.hidden && !raf) {
+      raf = requestAnimationFrame(frame);
+    }
   }
 
   function ensureRunning() {
@@ -1212,7 +1223,7 @@ export function createMascotLayer(parent = document.body) {
     }
     canvas.style.display = 'block';
     hit.style.display = 'block';
-    if (!raf) {
+    if (!raf && !inFrame) {
       lastTs = 0;
       raf = requestAnimationFrame(frame);
     }
