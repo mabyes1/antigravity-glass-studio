@@ -6,6 +6,7 @@ import { glassPresets, zeroGScenes, auroraScenes, sakuraScenes } from '../theme/
 import { createZeroGLayer } from '../theme/zerog.mjs';
 import { createAuroraRainLayer } from '../theme/aurora-rain.mjs';
 import { createSakuraLayer } from '../theme/sakura.mjs';
+import { createMascotLayer } from '../theme/mascot.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const themeDir = join(root, 'theme');
@@ -26,7 +27,8 @@ const injectedScript = `window.__agGlassWin10Compat=false;window.__agGlassLocalA
   .replace('AURORA_PLACEHOLDER', () => createAuroraRainLayer.toString())
   .replace('AURORA_SCENES_PLACEHOLDER', () => JSON.stringify(auroraScenes))
   .replace('SAKURA_PLACEHOLDER', () => createSakuraLayer.toString())
-  .replace('SAKURA_SCENES_PLACEHOLDER', () => JSON.stringify(sakuraScenes));
+  .replace('SAKURA_SCENES_PLACEHOLDER', () => JSON.stringify(sakuraScenes))
+  .replace('MASCOT_PLACEHOLDER', () => createMascotLayer.toString());
 
 const html = `<!doctype html>
 <html lang="zh-Hant">
@@ -59,9 +61,13 @@ const html = `<!doctype html>
   .demo-actions button { padding: 6px 11px; border-radius: 8px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.18)); background: var(--ag-hover, rgba(255,255,255,.07)); color: inherit; cursor: pointer; font-size: 12px; }
   .demo-actions button:hover { background: var(--ag-selected, rgba(125,211,252,.2)); }
   .composer-wrap { padding: 12px clamp(20px, 5vw, 72px) 20px; }
-  .composer { border-radius: 16px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.16)); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; background: var(--ag-composer, rgba(18,24,36,.6)); backdrop-filter: blur(16px); }
-  .composer span { opacity: .7; font-size: 13px; }
-  .model-pill { padding: 3px 10px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.16)); background: var(--ag-selected, rgba(125,211,252,.14)); font-weight: 600; }
+  .composer { border-radius: 16px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.16)); padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--ag-composer, rgba(18,24,36,.6)); backdrop-filter: blur(16px); }
+  .composer span.hint { opacity: .7; font-size: 13px; }
+  .agy-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .composer-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .composer-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font-size: 12px; opacity: .75; }
+  .model-pill { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--ag-stroke, rgba(255,255,255,.16)); background: var(--ag-selected, rgba(125,211,252,.14)); font-weight: 600; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; height: 28px; }
+  .opacity-70 { opacity: .7; }
 </style>
 </head>
 <body>
@@ -97,9 +103,18 @@ Antigravity Glass Studio mounted (Windows 11 DWM Acrylic)</code></pre>
         </div>
       </div>
       <div class="composer-wrap">
-        <div class="composer" data-ag-role="composer">
-          <span>Ask anything, or open 佈景 in the top right to switch worlds…</span>
-          <span class="model-pill">Gemini 4 Neon · XHigh</span>
+        <div data-testid="agent-input-box">
+          <div class="composer surface-composer" data-ag-role="composer">
+            <span class="hint">Ask anything, or open 佈景 below the composer to switch worlds…</span>
+            <div class="agy-composer-footer">
+              <div class="composer-left">
+                <button class="model-pill" data-testid="model-selector-trigger" type="button">
+                  <span data-testid="model-selector-trigger-label">Gemini 4 Neon<span class="opacity-70"> Extra High</span></span>
+                </button>
+              </div>
+              <div class="composer-right"><span>Turbo</span></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -163,6 +178,29 @@ ${injectedScript}
       document.getElementById('sim-neon').onclick = () => emit('neon', 'gemini-4-neon-xhigh', 160000, 0.96);
       document.getElementById('sim-hyd').onclick = () => emit('hydrogen', 'gemini-4-hydrogen-tiered-high', 80000, 0.72);
       document.getElementById('sim-flash').onclick = () => emit('flash', 'gemini-3.8-flash-medium', 80000, 0.45);
+      // Seed preview mascot animations cleanly
+      // Wire preview model trigger with a realistic effortIndex fiber mock so the slider works live in Preview-Studio.html
+      const trig = document.querySelector('[data-testid="model-selector-trigger"]');
+      const lblEl = trig?.querySelector('[data-testid="model-selector-trigger-label"]');
+      if (trig && lblEl) {
+        const opts = [
+          { key: 'low', label: 'Gemini 4 Neon (Low)', suffix: ' Low', modelId: 'gemini-4-neon-low' },
+          { key: 'medium', label: 'Gemini 4 Neon (Medium)', suffix: ' Medium', modelId: 'gemini-4-neon-medium' },
+          { key: 'high', label: 'Gemini 4 Neon (High)', suffix: ' High', modelId: 'gemini-4-neon-high' },
+          { key: 'xhigh', label: 'Gemini 4 Neon (XHigh)', suffix: ' Extra High', modelId: 'gemini-4-neon-xhigh' }
+        ];
+        const effortMap = new Map(opts.map(o => [o.key, o]));
+        const ctxVal = {
+          effortIndex: new Map([['gemini-4-neon', effortMap]]),
+          selectedModel: opts[3],
+          hideThinkingEffort: false,
+          setSelectedModel(next) {
+            ctxVal.selectedModel = next;
+            lblEl.innerHTML = 'Gemini 4 Neon<span class="opacity-70">' + next.suffix + '</span>';
+          }
+        };
+        trig.__reactFiber$preview = { memoizedProps: { value: ctxVal }, return: null };
+      }
     })();
   </script>
 </body>

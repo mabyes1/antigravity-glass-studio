@@ -8,6 +8,7 @@ import { glassPresets, zeroGScenes, auroraScenes, sakuraScenes } from '../theme/
 import { crystalTier, createAntigravityUsageCounter, createTokenFeed } from '../theme/token-feed.mjs';
 import { getWindowsAppearancePolicy } from '../theme/windows-compat.mjs';
 import { parseCredentialIdentity } from '../theme/account-switcher.mjs';
+import { compareSemver, validateManifest } from '../theme/ota-updater.mjs';
 
 test('glass-design computes valid light and dark palettes across all 6 modes', () => {
   for (const mode of ['zerog', 'aurora', 'sakura', 'color', 'image', 'clear']) {
@@ -158,4 +159,93 @@ test('parseCredentialIdentity reads id_token_email cleanly without exposing toke
 test('windows-compat distinguishes Win11 22621+ from older builds', () => {
   assert.equal(getWindowsAppearancePolicy('10.0.26300').nativeBackdrop, true);
   assert.equal(getWindowsAppearancePolicy('10.0.19045').nativeBackdrop, false);
+});
+
+test('token-feed emits privacy-safe commandEvents for exit_code success and failure', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ag-glass-cmd-'));
+  try {
+    const convDir = join(root, 'conv-cmd', '.system_generated', 'logs');
+    await mkdir(convDir, { recursive: true });
+    const logPath = join(convDir, 'transcript.jsonl');
+    const cursorPath = join(root, 'runtime', 'token-cursors.json');
+
+    await writeFile(logPath, JSON.stringify({
+      step_index: 1,
+      source: 'MODEL',
+      type: 'GENERIC',
+      status: 'DONE',
+      exit_code: 1,
+      created_at: new Date(Date.now() - 60000).toISOString(),
+      content: 'old command output should be ignored'
+    }) + '\n', 'utf8');
+
+    const feed = createTokenFeed(root, { cursorPath });
+    const first = await feed.poll();
+    assert.equal(first.commandEvents.length, 0);
+
+    await appendFile(logPath, [
+      JSON.stringify({
+        step_index: 2,
+        source: 'MODEL',
+        type: 'GENERIC',
+        status: 'DONE',
+        exit_code: 0,
+        created_at: new Date().toISOString(),
+        content: 'secret output must never leak'
+      }),
+      JSON.stringify({
+        step_index: 3,
+        source: 'MODEL',
+        type: 'GENERIC',
+        status: 'DONE',
+        exit_code: 2,
+        created_at: new Date().toISOString(),
+        content: 'secret error must never leak'
+      })
+    ].join('\n') + '\n', 'utf8');
+
+    const second = await feed.poll();
+    assert.deepEqual(second.commandEvents, [
+      { kind: 'command', ok: true, exitCode: 0 },
+      { kind: 'command', ok: false, exitCode: 2 }
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('ota-updater compares semver and validates manifest strictly', () => {
+  assert.equal(compareSemver('8.10.0', '8.9.0'), 1);
+  assert.equal(compareSemver('8.9.0', '8.9.0'), 0);
+  assert.equal(compareSemver('8.8.9', '8.9.0'), -1);
+
+  const ok = validateManifest({
+    version: '8.9.0',
+    assetUrl: 'https://github.com/mabyes1/antigravity-glass-studio/releases/download/v8.9.0/antigravity-glass-theme-v8.9.0.zip',
+    sha256: 'a'.repeat(64),
+    sizeBytes: 1024
+  });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.manifest.version, '8.9.0');
+
+  assert.equal(validateManifest({
+    version: '8.9.0',
+    assetUrl: 'https://evil.example/update.zip',
+    sha256: 'a'.repeat(64),
+    sizeBytes: 1024
+  }).ok, false);
+
+  assert.equal(validateManifest({
+    version: '8.9.0',
+    assetUrl: 'https://github.com/mabyes1/antigravity-glass-studio/releases/download/v8.9.0/update.zip',
+    sha256: 'not-a-hash',
+    sizeBytes: 1024
+  }).ok, false);
+
+  assert.equal(validateManifest({
+    version: '8.9.0',
+    assetUrl: 'https://github.com/mabyes1/antigravity-glass-studio/releases/download/v8.9.0/update.zip',
+    sha256: 'a'.repeat(64),
+    sizeBytes: 999 * 1024 * 1024
+  }).ok, false);
 });

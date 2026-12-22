@@ -138,6 +138,17 @@ html[data-ag-glass] .surface-composer-card {
   backdrop-filter: var(--ag-frost-blur) !important;
 }
 
+/* Reserve breathing lanes above (mascot runway) and below (status dock HUD) the composer */
+html[data-ag-glass] [data-testid='agent-input-box'] {
+  padding-top: var(--ag-composer-dock-gap, 0px) !important;
+  padding-bottom: var(--ag-composer-bottom-gap, 28px) !important;
+}
+
+/* Hide redundant effort suffix inside model trigger while the interactive effort slider is shown */
+html[data-ag-glass] button[data-testid='model-selector-trigger'][data-ag-effort-enhanced='1'] [data-testid='model-selector-trigger-label'] > span {
+  display: none !important;
+}
+
 /* Adaptive fallback surface tags (used in preview & unknown panels) */
 html[data-ag-glass] [data-ag-glass-layer='root'] {
   background: transparent !important;

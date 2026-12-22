@@ -95,6 +95,13 @@ try {
   await sleep(1600);
 
   const evalJs = expression => call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  for (let i = 0; i < 40; i++) {
+    try {
+      const ready = await evalJs('Boolean(window.__agGlassPanel && document.readyState === "complete")');
+      if (ready?.result?.value === true) break;
+    } catch {}
+    await sleep(200);
+  }
   const shot = async fileName => {
     const res = await call('Page.captureScreenshot', { format: 'png' });
     const fullPath = join(outDir, fileName);
@@ -130,16 +137,23 @@ try {
     })()`);
   }
 
-  // Wait for Zero-G assets + preload all thumbnails, keep Studio panel open!
+  // Wait for Zero-G assets + all 3 mascot atlases + preload thumbnails
   await configure({ mode: 'zerog', scene: 'obsidian-core', openPanel: true, surfaceStrength: 30 });
-  await sleep(1400);
+  await evalJs(`(async () => {
+    for (let i = 0; i < 40; i++) {
+      const d = window.__agGlassPanel?.getDiagnostics?.();
+      if (d?.zeroG?.backdropReady && d?.mascot?.ready && d?.mascot?.modeReady) break;
+      await new Promise(r => setTimeout(r, 150));
+    }
+  })()`);
+  await sleep(1200);
   await evalJs(`(() => {
     document.getElementById('sim-neon').click();
     document.getElementById('sim-hyd').click();
     const sh = document.getElementById('ag-glass-switcher').shadowRoot;
     if (sh.getElementById('panel').hidden) sh.getElementById('toggle').click();
   })()`);
-  await sleep(1200);
+  await sleep(1000);
   await shot('zerog-sanctuary.png');
 
   // Shot 2: Zero-G Solar Forge fullscreen (panel collapsed, molten gold harmony + active crystals)

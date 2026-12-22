@@ -56,7 +56,10 @@
 ## 燒掉的 Token 變晶核 ＋ 即時額度 ＋ 多帳號切換
 
 - **反重力 Token 晶核**：背景助手唯讀追蹤 `%USERPROFILE%\.gemini\antigravity\brain\<id>\.system_generated\logs\transcript.jsonl`（只傳數字與模型等級，不碰對話內容）。每消耗 40,000 總 tokens（`input + cache_read + output`，單輪有效回覆至少 1 顆）會從底部**往上浮**起對應晶核——Neon（電青紫 ⚡✨）、Hydrogen（熔金 🌟💛）、Flash（翠綠光梭 💨💚）——最多三架精靈加速搶食；單輪快取命中率 ≥ 50% 時中心會展開冰藍 **Cache Aegis 護盾環**。
-- **頂部即時額度列**：唯讀鏡像 Antigravity 介面內的 `UserStatus`，於標題列即時顯示 **Gemini / Claude 剩餘百分比**與重置時間，點擊直達原生 Settings。
+- **底部對話框狀態列（5h / 週 雙額度 ＋ 帳號 ＋ Token ＋ 佈景）**：移到輸入框正下方並與左右切齊，徹底釋放上方標題列與雪線空間；唯讀讀取 Antigravity `cloudCodeService` 與 `UserStatus`，分開顯示 **Gemini / Claude 的 5h 與每週剩餘額度**。
+- **拉桿式思考程度調節器**：直接嵌在輸入框底部模型按鈕旁邊，依模型自動切換檔位（Neon / Helium / Hydrogen 4 檔、Carbon / Opus / Sonnet 3 檔、Orchestrator 自動隱藏），支援拖曳、點刻度、滾輪與方向鍵；拉桿會依模型家族變色，切到 `XHigh` 時冒出星火。
+- **Q 版哈機米娘桌面寵物**：在對話框上緣悠閒散步、追櫻花／Token，會依模式換裝備（極光雨撐透明傘、反重力漂浮加小推進器、櫻花雨抱大花朵、打字時趴邊托腮偷看）；讀取指令 `exit_code`（僅數值，不傳文字）做成功開心／失敗跌倒反應，並支援模型／思考氣場、90%+ 快取護盾結晶、低額度冒汗提醒與短句氣泡。點擊摸頭撒愛心、拖曳放回對話框。
+- **GitHub Releases OTA 一鍵更新（SHA-256 驗證）**：從 **v8.9.0** 起，背景助手會在啟動與每 6 小時靜默檢查 `releases/latest/download/manifest.json`，有新版時 `佈景` 鈕會亮小紅點，點開即可一鍵下載、驗 SHA-256、備份並熱重啟更新（失敗自動還原，保留 `.runtime/`、個人設定與 DPAPI 帳號保險庫；另附「背景自動套用更新」開關，預設關閉）。*（v8.5 以前舊版需先手動更新一次裝上 OTA。）*
 - **DPAPI 多帳號切換器**：獨立 CDP Isolated World 的 `👤 帳號` 面板，透過 Windows DPAPI（`CurrentUser`）加密保存本機 Windows 憑證管理員的 `gemini:antigravity-unified` 登入狀態於 `%LOCALAPPDATA%\Antigravity Glass\accounts\accounts.json`，支援一鍵備份、登入新帳號與安全切換重啟（失敗自動回滾）。
 
 ---
@@ -94,6 +97,7 @@
 npm test
 npm run build:preview
 npm run build:native
+npm run package:release -- "更新說明"
 ```
 
 [MIT License](LICENSE) — © 2026 mabyes1。獨立社群作品，與 Google 無隸屬關係。

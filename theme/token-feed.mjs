@@ -123,6 +123,7 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
       offset: s.offset - s.partial.length,
       model: s.model,
       lastStep: s.lastStep,
+      lastCmdStep: s.lastCmdStep ?? -1,
       discarding: !!s.discarding,
       mtimeMs: s.mtimeMs
     }]);
@@ -197,7 +198,30 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
     }
   }
 
-  async function read(filePath, state, size, baseline, events, io) {
+  function parseCommandLine(line) {
+    if (!line.includes('"exit_code"')) return null;
+    try {
+      const row = JSON.parse(line);
+      if (!Number.isFinite(row.exit_code)) return null;
+      return {
+        step_index: Number.isSafeInteger(row.step_index) ? row.step_index : -1,
+        created_at: typeof row.created_at === 'string' ? row.created_at : '',
+        exit_code: Math.trunc(row.exit_code)
+      };
+    } catch {
+      const mExit = /"exit_code"\s*:\s*(-?\d+)/.exec(line);
+      if (!mExit) return null;
+      const mStep = /"step_index"\s*:\s*(\d+)/.exec(line);
+      const mAt = /"created_at"\s*:\s*"([^"]{1,64})"/.exec(line);
+      return {
+        step_index: mStep ? Number(mStep[1]) : -1,
+        created_at: mAt ? mAt[1] : '',
+        exit_code: Number(mExit[1])
+      };
+    }
+  }
+
+  async function read(filePath, state, size, baseline, events, commandEvents, io) {
     if (size === state.offset || io.bytesRead >= POLL_BYTES) return;
     io.filesRead++;
     const handle = await open(filePath, 'r');
@@ -232,6 +256,25 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
         }
         state.partial = end + 1 === raw.length ? Buffer.alloc(0) : Buffer.from(raw.subarray(end + 1));
         for (const line of raw.subarray(0, end).toString('utf8').split('\n')) {
+          const cmd = parseCommandLine(line);
+          if (cmd) {
+            if (cmd.step_index >= 0 && cmd.step_index <= (state.lastCmdStep ?? -1)) continue;
+            if (cmd.step_index >= 0) state.lastCmdStep = cmd.step_index;
+            if (!baseline) {
+              if (!state.live) {
+                const parsedTime = Date.parse(cmd.created_at || '');
+                state.live = Number.isFinite(parsedTime) ? parsedTime >= started - 5000 : true;
+              }
+              if (state.live) {
+                commandEvents.push({
+                  kind: 'command',
+                  ok: cmd.exit_code === 0,
+                  exitCode: cmd.exit_code
+                });
+              }
+            }
+            continue;
+          }
           const row = parseTokenLine(line);
           if (!row) continue;
           io.recordsParsed++;
@@ -253,6 +296,7 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
   return {
     async poll() {
       const events = [];
+      const commandEvents = [];
       const io = { filesRead: 0, bytesRead: 0, recordsParsed: 0 };
       let errors = 0;
       await load();
@@ -274,6 +318,7 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
             partial: Buffer.alloc(0),
             model: '',
             lastStep: -1,
+            lastCmdStep: -1,
             live: false,
             discarding: offset > 0,
             baselineEnd: baseline ? info.size : null
@@ -281,6 +326,7 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
           if (reusable) {
             state.model = cached.model || '';
             state.lastStep = Number.isSafeInteger(cached.lastStep) ? cached.lastStep : -1;
+            state.lastCmdStep = Number.isSafeInteger(cached.lastCmdStep) ? cached.lastCmdStep : -1;
             state.discarding = !!cached.discarding;
           }
           files.set(filePath, state);
@@ -294,10 +340,10 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
               state.offset = 0;
               state.discarding = false;
             }
-            await read(filePath, state, end, true, events, io);
+            await read(filePath, state, end, true, events, commandEvents, io);
             if (state.offset === end) state.baselineEnd = null;
           } else {
-            await read(filePath, state, info.size, false, events, io);
+            await read(filePath, state, info.size, false, events, commandEvents, io);
           }
         } catch {
           errors++;
@@ -308,6 +354,7 @@ export function createTokenFeed(brainRoot, { cursorPath } = {}) {
       return {
         ...counter.snapshot(),
         events,
+        commandEvents,
         source: 'antigravity-transcript-jsonl',
         errors,
         io

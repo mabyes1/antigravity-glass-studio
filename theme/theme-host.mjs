@@ -9,6 +9,8 @@ import { glassPresets, zeroGScenes, auroraScenes, sakuraScenes } from './glass-p
 import { createZeroGLayer } from './zerog.mjs';
 import { createAuroraRainLayer } from './aurora-rain.mjs';
 import { createSakuraLayer } from './sakura.mjs';
+import { createMascotLayer } from './mascot.mjs';
+import { createOtaUpdater } from './ota-updater.mjs';
 import { startBackdropWatch } from './native-watch.mjs';
 import { getWindowsAppearancePolicy } from './windows-compat.mjs';
 import { createTokenFeed } from './token-feed.mjs';
@@ -19,7 +21,7 @@ const exec = promisify(execFile);
 const dir = dirname(fileURLToPath(import.meta.url));
 const runtime = join(dir, '.runtime');
 const compatibility = getWindowsAppearancePolicy(release()).compatibility;
-const THEME_VERSION = '8.5-cinematic-glass';
+const THEME_VERSION = '8.9.0';
 const defaultPort = Number(process.env.ANTIGRAVITY_GLASS_CDP_PORT) || 9233;
 
 await mkdir(runtime, { recursive: true });
@@ -36,12 +38,33 @@ try {
   const brainRoot = process.env.ANTIGRAVITY_BRAIN_DIR || join(homedir(), '.gemini', 'antigravity', 'brain');
   const tokenFeed = createTokenFeed(brainRoot, { cursorPath: join(runtime, 'token-cursors.json') });
 
+  const pushOtaState = otaState => {
+    if (socket?.readyState !== 1) return;
+    call('Runtime.evaluate', {
+      expression: `window.__agGlassPanel?.receiveOtaState?.(${JSON.stringify(otaState)})`
+    }).catch(() => {});
+  };
+  const otaUpdater = createOtaUpdater({
+    themeDir: dir,
+    runtimeDir: runtime,
+    currentVersion: THEME_VERSION,
+    onState: pushOtaState,
+    onRequestRestart: () => {
+      restartAfterStop = true;
+      stopping = true;
+    }
+  });
+  otaUpdater.start();
+
   const allowedAssets = new Set([
     ...zeroGScenes.map(s => s.file).filter(Boolean),
     ...auroraScenes.map(s => s.backdropFile).filter(Boolean),
     ...sakuraScenes.map(s => s.file).filter(Boolean),
     'zerog-crafts-atlas.png',
-    'zerog-monoliths-atlas.png'
+    'zerog-monoliths-atlas.png',
+    'mascot-locomotion-atlas.png',
+    'mascot-reactions-atlas.png',
+    'mascot-modes-atlas.png'
   ]);
 
   let source = null;
@@ -61,6 +84,7 @@ try {
   let nativePending = false;
   let antigravityPid = 0;
   let lastUsageSignature = null;
+  let restartAfterStop = false;
   const accountWorld = 'AntigravityGlassAccounts';
   let accountContext = null;
   let accountAttempted = false;
@@ -142,7 +166,8 @@ try {
       .replace('AURORA_PLACEHOLDER', () => createAuroraRainLayer.toString())
       .replace('AURORA_SCENES_PLACEHOLDER', () => JSON.stringify(auroraScenes))
       .replace('SAKURA_PLACEHOLDER', () => createSakuraLayer.toString())
-      .replace('SAKURA_SCENES_PLACEHOLDER', () => JSON.stringify(sakuraScenes));
+      .replace('SAKURA_SCENES_PLACEHOLDER', () => JSON.stringify(sakuraScenes))
+      .replace('MASCOT_PLACEHOLDER', () => createMascotLayer.toString());
   }
 
   function call(method, params = {}) {
@@ -313,6 +338,11 @@ try {
     const target = targets.find(t =>
       t.type === 'page' &&
       t.webSocketDebuggerUrl &&
+      /^https?:\/\/(127\.0\.0\.1|localhost)(?::\d+)?\//i.test(t.url || '') &&
+      (/\bAntigravity\b/i.test(t.title || '') || /\/c\/[0-9a-f-]{8,}/i.test(t.url || ''))
+    ) || targets.find(t =>
+      t.type === 'page' &&
+      t.webSocketDebuggerUrl &&
       /^https?:\/\/(127\.0\.0\.1|localhost)(?::\d+)?\//i.test(t.url || '')
     ) || targets.find(t =>
       t.type === 'page' &&
@@ -347,6 +377,13 @@ try {
       } else if (m.method === 'Runtime.bindingCalled') {
         if (m.params.name === '__agGlassNative') onNative(m.params.payload);
         else if (m.params.name === '__agGlassLoadAsset') queueAsset(m.params);
+        else if (m.params.name === '__agGlassOta') {
+          const p = m.params.payload;
+          if (p === 'check') otaUpdater.check(true).catch(() => {});
+          else if (p === 'apply') otaUpdater.apply().catch(() => {});
+          else if (p === 'auto:true') otaUpdater.setAutoApply(true);
+          else if (p === 'auto:false') otaUpdater.setAutoApply(false);
+        }
         else if (m.params.name === '__agAccountsRequest') handleAccounts(m.params).catch(() => {});
         else if (m.params.name === '__agGlassNativeCheck' && m.params.payload === 'check') {
           if (nativeFailed && !nativePending && nativeWanted) onNative(JSON.stringify(nativeWanted));
@@ -372,6 +409,7 @@ try {
     await call('Runtime.addBinding', { name: '__agGlassNative' });
     await call('Runtime.addBinding', { name: '__agGlassNativeCheck' });
     await call('Runtime.addBinding', { name: '__agGlassLoadAsset' });
+    await call('Runtime.addBinding', { name: '__agGlassOta' });
     if (accountSwitcher) {
       await call('Runtime.addBinding', { name: '__agAccountsRequest', executionContextName: accountWorld }).catch(() => {});
     }
@@ -396,6 +434,7 @@ try {
     const res = await call('Runtime.evaluate', { expression: source });
     if (res.exceptionDetails) throw Error(JSON.stringify(res.exceptionDetails));
     await nativeQueue;
+    pushOtaState(otaUpdater.getState());
     console.log(new Date().toISOString(), 'Antigravity Glass Studio mounted.');
     return true;
   }
@@ -421,7 +460,7 @@ try {
       try {
         const usage = await tokenFeed.poll();
         const sig = JSON.stringify([usage.totalTokens, usage.totalCacheRead, usage.errors]);
-        if (socket?.readyState === 1 && (usage.events.length || sig !== lastUsageSignature)) {
+        if (socket?.readyState === 1 && (usage.events.length || usage.commandEvents?.length || sig !== lastUsageSignature)) {
           const ok = await call('Runtime.evaluate', {
             expression: `Boolean(window.__agGlassPanel && (window.__agGlassPanel.receiveTokenUsage(${JSON.stringify(usage)}), true))`,
             returnByValue: true
@@ -435,6 +474,7 @@ try {
     }
   } finally {
     clearTimeout(nativeRetryTimer);
+    otaUpdater.dispose();
     await backdropWatch?.stop();
     await nativeQueue.catch(() => {});
     if (socket?.readyState === 1) {
@@ -442,6 +482,7 @@ try {
       await call('Runtime.evaluate', { expression: 'window.__agGlassAssetURLs?.forEach(u=>URL.revokeObjectURL(u));delete window.__agGlassAssetURLs;delete window.__agGlassAssetChunks' }).catch(() => {});
       await call('Runtime.removeBinding', { name: '__agGlassNative' }).catch(() => {});
       await call('Runtime.removeBinding', { name: '__agGlassNativeCheck' }).catch(() => {});
+      await call('Runtime.removeBinding', { name: '__agGlassOta' }).catch(() => {});
       if (accountContext) {
         await call('Runtime.evaluate', { contextId: accountContext, expression: 'window.__agAccountPanel?.dispose()' }).catch(() => {});
       }
@@ -457,4 +498,16 @@ try {
   }
 } finally {
   await hostLease.release();
+}
+if (restartAfterStop) {
+  const { spawn } = await import('node:child_process');
+  const launcher = join(dir, 'GlassHostLauncher.exe').replace(/'/g, "''");
+  const script = join(dir, 'theme-host.mjs').replace(/'/g, "''");
+  const psCmd = `Start-Sleep -Milliseconds 1200; try { Start-ScheduledTask -TaskName 'Antigravity Glass Studio' -ErrorAction Stop } catch { if (Test-Path -LiteralPath '${launcher}') { Start-Process -FilePath '${launcher}' -ArgumentList '${defaultPort}' -WorkingDirectory '${dir.replace(/'/g, "''")}' -WindowStyle Hidden } else { Start-Process -FilePath 'node.exe' -ArgumentList '"${script}"' -WorkingDirectory '${dir.replace(/'/g, "''")}' -WindowStyle Hidden } }`;
+  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], {
+    detached: true,
+    windowsHide: true,
+    stdio: 'ignore'
+  });
+  child.unref();
 }
