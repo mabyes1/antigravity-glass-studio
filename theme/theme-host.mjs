@@ -21,7 +21,7 @@ const exec = promisify(execFile);
 const dir = dirname(fileURLToPath(import.meta.url));
 const runtime = join(dir, '.runtime');
 const compatibility = getWindowsAppearancePolicy(release()).compatibility;
-const THEME_VERSION = '8.9.1';
+const THEME_VERSION = '8.9.2';
 const defaultPort = Number(process.env.ANTIGRAVITY_GLASS_CDP_PORT) || 9233;
 
 await mkdir(runtime, { recursive: true });
@@ -30,6 +30,8 @@ if (!hostLease) {
   console.log('Antigravity Glass host is already running.');
   process.exit(0);
 }
+
+let restartAfterStop = false;
 
 try {
   const stopFile = join(runtime, 'stop');
@@ -84,7 +86,6 @@ try {
   let nativePending = false;
   let antigravityPid = 0;
   let lastUsageSignature = null;
-  let restartAfterStop = false;
   const accountWorld = 'AntigravityGlassAccounts';
   let accountContext = null;
   let accountAttempted = false;
@@ -503,7 +504,7 @@ if (restartAfterStop) {
   const { spawn } = await import('node:child_process');
   const launcher = join(dir, 'GlassHostLauncher.exe').replace(/'/g, "''");
   const script = join(dir, 'theme-host.mjs').replace(/'/g, "''");
-  const psCmd = `Start-Sleep -Milliseconds 1200; try { Start-ScheduledTask -TaskName 'Antigravity Glass Studio' -ErrorAction Stop } catch { if (Test-Path -LiteralPath '${launcher}') { Start-Process -FilePath '${launcher}' -ArgumentList '${defaultPort}' -WorkingDirectory '${dir.replace(/'/g, "''")}' -WindowStyle Hidden } else { Start-Process -FilePath 'node.exe' -ArgumentList '"${script}"' -WorkingDirectory '${dir.replace(/'/g, "''")}' -WindowStyle Hidden } }`;
+  const psCmd = `for ($i=0; $i -lt 5; $i++) { Start-Sleep -Milliseconds 1200; try { $t = Get-ScheduledTask -TaskName 'Antigravity Glass Studio' -ErrorAction Stop; if ($t.State -ne 'Running') { Start-ScheduledTask -TaskName 'Antigravity Glass Studio' -ErrorAction Stop; break } } catch { if (Test-Path -LiteralPath '${launcher}') { Start-Process -FilePath '${launcher}' -ArgumentList '${defaultPort}' -WorkingDirectory '${dir.replace(/'/g, "''")}' -WindowStyle Hidden } else { Start-Process -FilePath 'node.exe' -ArgumentList '"${script}"' -WorkingDirectory '${dir.replace(/'/g, "''")}' -WindowStyle Hidden }; break } }`;
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', psCmd], {
     detached: true,
     windowsHide: true,
