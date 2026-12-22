@@ -6,7 +6,9 @@
 
 ![Antigravity Glass Studio — 黑曜奇點反重力星環與佈景工作室](docs/images/zerog-sanctuary.png)
 
-*反重力星環（黑曜奇點）：3D PBR 機甲星海艦隊、懸浮視差遺跡、即時 Token 能量晶核、頂部額度列與佈景工作室面板。*
+*反重力星環（黑曜奇點）：3D PBR 機甲星海艦隊、懸浮視差遺跡、即時 Token 能量晶核、底部額度列與佈景工作室面板。*
+
+> 🎬 **[觀看 28 秒實機演示影片（MP4）](docs/media/antigravity-glass-demo.mp4)** — Q 版哈基米娘、拉桿式思考程度、櫻花雨／極光雨／反重力換裝與指令成敗反應。
 
 參考 [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) 架構並針對 **Antigravity Desktop** 重新設計，透過本機 loopback CDP（`--remote-debugging-port`）掛載，不修改 `Antigravity.exe` 或 `app.asar`。
 

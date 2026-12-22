@@ -8,6 +8,8 @@
 
 *Zero-G Orbital Sanctuary (Obsidian Singularity) with 3D PBR biomech crafts, floating parallax monoliths, live Token Energy Crystals, Quota HUD, and the interactive Studio panel.*
 
+> 🎬 **[Watch the 28s Demo Video (MP4)](docs/media/antigravity-glass-demo.mp4)** — Q-version 哈基米娘, draggable thinking effort slider, Tokyo Sakura / Aurora Rain / Zero-G outfits, and live command reactions.
+
 Inspired by [codex-glass-themes](https://github.com/mabyes1/codex-glass-themes) and engineered specifically for **Antigravity Desktop (Windows x64)**. It attaches via standard loopback Chrome DevTools Protocol (`--remote-debugging-port`) without modifying `Antigravity.exe` or `app.asar`.
 
 ---
