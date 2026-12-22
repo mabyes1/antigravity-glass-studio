@@ -1357,7 +1357,7 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
       const mascotStage = (prefs.mascotEnabled && prefs.mode !== 'original')
         ? Math.max(48, Math.round(prefs.mascotSize * 0.96))
         : 0;
-      // Place unified status dock cleanly BELOW the composer so the top edge belongs 100% to 哈機米娘!
+      // Place unified status dock cleanly BELOW the composer so the top edge belongs 100% to 哈基米娘!
       const qTop = Math.max(8, Math.min(vh - barH - 6, Math.round(cr.bottom + 8)));
       const hTop = stacked ? Math.min(vh - barH - 6, qTop + barH + 5) : qTop;
       const topGap = mascotStage > 0 ? `${Math.round(snowClearance + mascotStage + 8)}px` : '0px';
@@ -1632,8 +1632,8 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
         </div>
 
         <div class="control" id="mascot-control">
-          <div class="section-heading" style="margin-top:0"><strong>哈機米娘</strong><span>對話框上奔跑 · 指令成敗即時反應</span></div>
-          <label><span>開啟 Q 版哈機米娘</span><input id="mascot-enabled" type="checkbox"></label>
+          <div class="section-heading" style="margin-top:0"><strong>哈基米娘</strong><span>對話框上奔跑 · 指令成敗即時反應</span></div>
+          <label><span>開啟 Q 版哈基米娘</span><input id="mascot-enabled" type="checkbox"></label>
           <label style="margin-top:8px"><span>自動追櫻花與 Token</span><input id="mascot-chase" type="checkbox"></label>
           <label class="range-label" for="mascot-size">角色大小<output id="mascot-size-value"></output></label>
           <input id="mascot-size" type="range" min="40" max="80" step="2">
@@ -4473,8 +4473,8 @@ window.__agGlassWin10Compat=false;window.__agGlassLocalAssetBase="theme/assets/"
   const hit = document.createElement('div');
   hit.id = 'ag-mascot-hit';
   hit.setAttribute('role', 'button');
-  hit.setAttribute('aria-label', '哈機米娘（點擊摸頭、拖曳移動）');
-  hit.title = '哈機米娘 · 點擊摸頭互動，拖曳放回對話框';
+  hit.setAttribute('aria-label', '哈基米娘（點擊摸頭、拖曳移動）');
+  hit.title = '哈基米娘 · 點擊摸頭互動，拖曳放回對話框';
   hit.style.cssText = 'position:fixed;pointer-events:auto;z-index:27;cursor:grab;display:none;touch-action:none;user-select:none;-webkit-app-region:no-drag;';
   parent.append(hit);
 

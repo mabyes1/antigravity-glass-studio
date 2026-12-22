@@ -1,4 +1,4 @@
-// Self-contained Q-version 哈機米娘 composer-ledge mascot engine (v8.9 deluxe).
+// Self-contained Q-version 哈基米娘 composer-ledge mascot engine (v8.9 deluxe).
 // Serialized via .toString() into the renderer, so all helpers live inside createMascotLayer.
 export function createMascotLayer(parent = document.body) {
   const LOCO_FLIP = [false, false, false, false];
@@ -14,8 +14,8 @@ export function createMascotLayer(parent = document.body) {
   const hit = document.createElement('div');
   hit.id = 'ag-mascot-hit';
   hit.setAttribute('role', 'button');
-  hit.setAttribute('aria-label', '哈機米娘（點擊摸頭、拖曳移動）');
-  hit.title = '哈機米娘 · 點擊摸頭互動，拖曳放回對話框';
+  hit.setAttribute('aria-label', '哈基米娘（點擊摸頭、拖曳移動）');
+  hit.title = '哈基米娘 · 點擊摸頭互動，拖曳放回對話框';
   hit.style.cssText = 'position:fixed;pointer-events:auto;z-index:27;cursor:grab;display:none;touch-action:none;user-select:none;-webkit-app-region:no-drag;';
   parent.append(hit);
 
