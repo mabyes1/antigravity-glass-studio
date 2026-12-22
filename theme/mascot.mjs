@@ -96,6 +96,8 @@ export function createMascotLayer(parent = document.body) {
   let cacheBubbleAt = -60;
   let quotaBubbleAt = -90;
   let lastBubbleAt = -10;
+  let lastTokenSpawnAt = -10;
+  let nextChaseReadyAt = 3.0;
   let targetObj = null;
   let lastHitSig = '';
   let userDropped = false;
@@ -125,12 +127,14 @@ export function createMascotLayer(parent = document.body) {
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
-  function say(text, color = null, duration = 2.6, force = false) {
+  function say(text, color = null, duration = 4.2, force = false) {
     if (!enabled || !stageValid || !text) return;
-    if (!force && (clock - lastBubbleAt) < 2.2) return;
+    // Protect the currently visible bubble so rapid events never cut it short
+    if (!force && bubble && bubble.life < Math.min(2.8, bubble.maxLife * 0.72)) return;
+    if (!force && (clock - lastBubbleAt) < 3.6) return;
     lastBubbleAt = clock;
     bubble = {
-      text: String(text).slice(0, 22),
+      text: String(text).slice(0, 18),
       color: color || FAMILY_COLORS[modelFamily] || '#c084fc',
       life: 0,
       maxLife: duration
@@ -306,16 +310,20 @@ export function createMascotLayer(parent = document.body) {
     });
   }
 
-  function spawnItem(kind, tier = 'neon', count = 1) {
+  function spawnItem(kind, tier = 'neon', count = 1, allowChase = true) {
     if (!stageValid || !enabled) return;
     const sw = stageWidth();
     for (let i = 0; i < count; i++) {
       if (items.length >= 10) items.shift();
       const ix = 32 + Math.random() * Math.max(20, sw - 64);
       const startY = STAGE_H - 20 - Math.random() * 18;
+      // Only chase the occasional item so she strolls calmly even during heavy token bursts
+      const chaseable = allowChase && i === 0 && clock >= nextChaseReadyAt;
+      if (chaseable) nextChaseReadyAt = clock + 11 + Math.random() * 7;
       if (kind === 'sakura') {
         items.push({
           kind: 'sakura',
+          chaseable,
           x: ix,
           y: startY,
           vx: (Math.random() - 0.5) * 14,
@@ -333,6 +341,7 @@ export function createMascotLayer(parent = document.body) {
         const pal = TIER_COLORS[tier] || TIER_COLORS.neon;
         items.push({
           kind: 'token',
+          chaseable,
           tier,
           color: pal.main,
           glow: pal.glow,
@@ -369,9 +378,9 @@ export function createMascotLayer(parent = document.body) {
     burstHearts(cx, headY, hearts ? 4 : 3);
     spawnGlyph(cx + 12, headY - 6, '♪', '#fde68a', 12, 1.1, -30);
     if (hearts) {
-      say(pickOne(['嘿嘿 ♥', '再摸一下喵～', '陪你寫 code！', '好癢呀 ><']), '#f472b6', 2.4, force);
+      say(pickOne(['(≧◡≦) ♡', '(´▽｀*)', '♡', '♪']), '#f472b6', 4.0, force);
     } else if (force || Math.random() < 0.72) {
-      say(pickOne(['成功啦！✨', '搞定喵！♪', '穩穩過關～']), '#fde047', 2.5, force);
+      say(pickOne(['✨ OK!', 'ヽ(°▽°)ノ', '♪ OK!']), '#fde047', 4.0, force);
     }
     ensureRunning();
   }
@@ -389,7 +398,7 @@ export function createMascotLayer(parent = document.body) {
     const headY = STAGE_H - targetSize * 0.82;
     spawnGlyph(PAD_X + x + facing * 14, headY - 10, '!', '#fb7185', 18, 1.4, -20);
     burstDust(PAD_X + x, STAGE_H - 4, 10, 0);
-    say(pickOne(['又跌倒啦 ><', '嗚哇！指令爆了…', '痛痛…再試一次！']), '#fb7185', 2.8, force || true);
+    say(pickOne(['(>_<) !', 'ERR! (×_×)', '(*>д<)']), '#fb7185', 4.4, force || true);
     ensureRunning();
   }
 
@@ -407,16 +416,19 @@ export function createMascotLayer(parent = document.body) {
     if (usage.totalInput > 0 && Number.isFinite(usage.overallCacheRatio)) {
       cachePct = Math.round(Math.max(0, Math.min(1, usage.overallCacheRatio)) * 100);
       hasInput = true;
-      if (cachePct >= 90 && (clock - cacheBubbleAt) > 52 && Math.random() < 0.45) {
+      if (cachePct >= 90 && (clock - cacheBubbleAt) > 58 && Math.random() < 0.4) {
         cacheBubbleAt = clock;
-        say(`${cachePct}% 快取！好省～`, '#7dd3fc', 2.7);
+        say(`❄️ ${cachePct}%`, '#7dd3fc', 4.4);
       }
     }
     if (Array.isArray(usage.events) && usage.events.length) {
-      const ev = usage.events[usage.events.length - 1];
-      const spawnCount = Math.min(3, Math.max(1, usage.events.length));
-      if (mode === 'sakura') spawnItem('sakura', ev.tier, spawnCount);
-      else spawnItem('token', ev.tier || 'neon', spawnCount);
+      // Throttle decorative spawns during bursts; chase cooldown ensures she skips most tokens gracefully
+      if ((clock - lastTokenSpawnAt) >= 4.2) {
+        lastTokenSpawnAt = clock;
+        const ev = usage.events[usage.events.length - 1];
+        if (mode === 'sakura') spawnItem('sakura', ev.tier, 1, true);
+        else spawnItem('token', ev.tier || 'neon', 1, true);
+      }
       if (chaseEnabled) triggerThink();
     }
     if (Array.isArray(usage.commandEvents) && usage.commandEvents.length) {
@@ -435,6 +447,7 @@ export function createMascotLayer(parent = document.body) {
     let best = null;
     let bestDist = Infinity;
     for (const it of items) {
+      if (!it.chaseable) continue;
       if (it.y > 96) continue;
       const d = Math.abs(it.x - x);
       if (d < bestDist) {
@@ -570,7 +583,7 @@ export function createMascotLayer(parent = document.body) {
       });
       if ((clock - quotaBubbleAt) > 75 && Math.random() < 0.6) {
         quotaBubbleAt = clock;
-        say(`剩 ${minQuotaPct}% 啦💦 該換帳號囉`, '#38bdf8', 3.0);
+        say(`💦 ${minQuotaPct}%`, '#38bdf8', 4.5);
       }
     }
 
@@ -965,14 +978,14 @@ export function createMascotLayer(parent = document.body) {
   function drawSpeechBubble(footX, posY, drawH) {
     if (!bubble) return;
     const t = bubble.life / bubble.maxLife;
-    const alpha = t < 0.12 ? (t / 0.12) : (t > 0.78 ? Math.max(0, (1 - t) / 0.22) : 1);
-    const lift = t * 5;
+    const alpha = t < 0.08 ? (t / 0.08) : (t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1);
+    const lift = t * 4;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = '600 10.5px "Segoe UI", "Microsoft JhengHei", sans-serif';
+    ctx.font = '600 11.5px "Segoe UI Emoji", "Segoe UI", sans-serif';
     const textW = ctx.measureText(bubble.text).width;
-    const bw = Math.round(textW + 18);
-    const bh = 21;
+    const bw = Math.round(Math.max(34, textW + 20));
+    const bh = 23;
     let bx = Math.round(footX - bw / 2);
     bx = Math.max(PAD_X - 8, Math.min(cWidth - PAD_X - bw + 8, bx));
     const by = Math.max(6, Math.round(posY - drawH - 34 - lift));
@@ -1307,11 +1320,11 @@ export function createMascotLayer(parent = document.body) {
       if (Number.isFinite(cfg.size)) targetSize = Math.max(40, Math.min(80, Math.round(cfg.size)));
       if (enabled && cfg.announceMode && mode !== prevMode) {
         const lines = {
-          aurora: '幸好有帶傘～',
-          zerog: '失重起飛！',
-          sakura: '櫻花好香～'
+          aurora: '☔',
+          zerog: '🚀',
+          sakura: '🌸'
         };
-        if (lines[mode]) say(lines[mode], FAMILY_COLORS[modelFamily], 2.5, true);
+        if (lines[mode]) say(lines[mode], FAMILY_COLORS[modelFamily], 3.8, true);
       }
       ensureRunning();
     },
@@ -1320,8 +1333,8 @@ export function createMascotLayer(parent = document.body) {
       if (typeof family === 'string' && family) modelFamily = family;
       if (typeof effort === 'string' && effort) effortLevel = effort;
       if (announce && effort && effort !== prevEffort) {
-        if (effort === 'xhigh') say('XHigh 全力運轉！', '#e879f9', 2.6, true);
-        else if (effort === 'low') say('Low 省電散步中… zZ', '#7dd3fc', 2.6, true);
+        if (effort === 'xhigh') say('⚡ XHigh', '#e879f9', 3.8, true);
+        else if (effort === 'low') say('💤 Low', '#7dd3fc', 3.8, true);
       }
     },
     setTelemetry({ cachePct: cp, hasInput: hi, minQuotaPct: mq } = {}) {
@@ -1332,18 +1345,18 @@ export function createMascotLayer(parent = document.body) {
     notifyTyping() {
       if (!enabled || !stageValid) return;
       typingActiveUntil = clock + 2.2;
-      if ((clock - typingBubbleAt) > 28 && Math.random() < 0.65) {
+      if ((clock - typingBubbleAt) > 30 && Math.random() < 0.65) {
         typingBubbleAt = clock;
-        say(pickOne(['打好快！在看你寫～', '加油加油！', '嗯嗯寫得不錯喵']), '#c084fc', 2.3);
+        say(pickOne(['(・ω・?)', '👀', '(´-ω-`)']), '#c084fc', 3.8);
       }
     },
     setStage,
     consumeTokenUsage,
     celebrate: (hearts = true, force = false) => triggerCelebrate(hearts, force),
     trip: () => triggerTrip(true),
-    dropSakura: () => spawnItem('sakura', 'neon', 3),
-    dropToken: (tier = 'neon') => spawnItem('token', tier, 2),
-    say: (text, color) => say(text, color, 2.8, true),
+    dropSakura: () => { nextChaseReadyAt = 0; spawnItem('sakura', 'neon', 3, true); },
+    dropToken: (tier = 'neon') => { nextChaseReadyAt = 0; spawnItem('token', tier, 2, true); },
+    say: (text, color) => say(text, color, 4.2, true),
     getDiagnostics: () => ({
       enabled,
       ready: locoReady && reactReady,
