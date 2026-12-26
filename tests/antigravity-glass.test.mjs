@@ -9,6 +9,7 @@ import { crystalTier, createAntigravityUsageCounter, createTokenFeed } from '../
 import { getWindowsAppearancePolicy } from '../theme/windows-compat.mjs';
 import { parseCredentialIdentity } from '../theme/account-switcher.mjs';
 import { compareSemver, validateManifest } from '../theme/ota-updater.mjs';
+import { createNoCdpGuard } from '../theme/cdp-guard.mjs';
 
 test('glass-design computes valid light and dark palettes across all 6 modes', () => {
   for (const mode of ['zerog', 'aurora', 'sakura', 'color', 'image', 'clear']) {
@@ -248,4 +249,23 @@ test('ota-updater compares semver and validates manifest strictly', () => {
     sha256: 'a'.repeat(64),
     sizeBytes: 999 * 1024 * 1024
   }).ok, false);
+});
+
+test('createNoCdpGuard waits grace period and notifies once per mainPid', () => {
+  const g = createNoCdpGuard({ graceMs: 5000 });
+  assert.equal(g.evaluate({ mainPid: 0, hasCdp: false }, 1000), false);
+  assert.equal(g.evaluate({ mainPid: 123, hasCdp: true }, 2000), false);
+  // First sighting starts grace period
+  assert.equal(g.evaluate({ mainPid: 456, hasCdp: false }, 10000), false);
+  assert.equal(g.evaluate({ mainPid: 456, hasCdp: false }, 14999), false);
+  // Fires once after grace period
+  assert.equal(g.evaluate({ mainPid: 456, hasCdp: false }, 15000), true);
+  assert.equal(g.evaluate({ mainPid: 456, hasCdp: false }, 30000), false);
+  // New PID without CDP resets grace period and notifies once for the new PID
+  assert.equal(g.evaluate({ mainPid: 789, hasCdp: false }, 31000), false);
+  assert.equal(g.evaluate({ mainPid: 789, hasCdp: false }, 36500), true);
+  // Successful connection resets notifiedPid so same PID can notify again if needed later
+  g.onConnected();
+  assert.equal(g.evaluate({ mainPid: 789, hasCdp: false }, 40000), false);
+  assert.equal(g.evaluate({ mainPid: 789, hasCdp: false }, 45001), true);
 });

@@ -16,12 +16,13 @@ import { getWindowsAppearancePolicy } from './windows-compat.mjs';
 import { createTokenFeed } from './token-feed.mjs';
 import { acquireHostLease } from './host-lease.mjs';
 import { createAntigravityAccountSwitcher } from './account-switcher.mjs';
+import { createNoCdpGuard } from './cdp-guard.mjs';
 
 const exec = promisify(execFile);
 const dir = dirname(fileURLToPath(import.meta.url));
 const runtime = join(dir, '.runtime');
 const compatibility = getWindowsAppearancePolicy(release()).compatibility;
-const THEME_VERSION = '8.9.5';
+const THEME_VERSION = '8.9.6';
 const defaultPort = Number(process.env.ANTIGRAVITY_GLASS_CDP_PORT) || 9233;
 
 await mkdir(runtime, { recursive: true });
@@ -86,6 +87,8 @@ try {
   let nativePending = false;
   let antigravityPid = 0;
   let lastUsageSignature = null;
+  let lastCdpInfo = { port: defaultPort, mainPid: 0, hasCdp: false };
+  const noCdpGuard = createNoCdpGuard({ graceMs: 5000 });
   const accountWorld = 'AntigravityGlassAccounts';
   let accountContext = null;
   let accountAttempted = false;
@@ -251,9 +254,27 @@ try {
         '-DefaultPort', String(defaultPort)
       ], { windowsHide: true, timeout: 8000 });
       const parsed = JSON.parse(stdout.trim());
-      if (parsed?.port) return parsed;
+      if (parsed?.port) {
+        return {
+          port: parsed.port,
+          mainPid: Number(parsed.mainPid) || 0,
+          hasCdp: parsed.hasCdp === true
+        };
+      }
     } catch {}
-    return { port: defaultPort, mainPid: 0 };
+    return { port: defaultPort, mainPid: 0, hasCdp: false };
+  }
+
+  async function notifyMissingCdp(port) {
+    try {
+      const { stdout } = await exec('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-File', join(dir, 'notify-no-cdp.ps1'),
+        '-Port', String(port)
+      ], { windowsHide: true, timeout: 12000 });
+      console.log(new Date().toISOString(), 'No-CDP notice sent:', stdout.trim());
+    } catch (err) {
+      console.error('No-CDP notice error:', err.message);
+    }
   }
 
   function onNative(payload, retry = false) {
@@ -332,6 +353,7 @@ try {
 
   async function connect() {
     const info = await discoverCdp();
+    lastCdpInfo = info;
     const port = info?.port;
     if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Waiting for Antigravity CDP port');
     const res = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2500) });
@@ -358,6 +380,7 @@ try {
       socket.onerror = reject;
     });
     antigravityPid = info.mainPid || 0;
+    noCdpGuard.onConnected();
     lastUsageSignature = null;
     accountContext = null;
     accountAttempted = false;
@@ -447,7 +470,15 @@ try {
     while (!stopping) {
       try { await access(stopFile); stopping = true; break; } catch {}
       if (!socket || socket.readyState !== 1) {
-        try { await connect(); } catch { socket?.close(); socket = null; }
+        try {
+          await connect();
+        } catch {
+          socket?.close();
+          socket = null;
+          if (noCdpGuard.evaluate(lastCdpInfo)) {
+            notifyMissingCdp(lastCdpInfo.port).catch(() => {});
+          }
+        }
       }
       let mounted = false;
       if (socket?.readyState === 1) {
